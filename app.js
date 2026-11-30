@@ -162,6 +162,7 @@ function renderResults() {
     '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i +
     '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG + '</button></div></article>').join('');
   const np = Math.ceil(results.length / LIMIT);
+  decorNotes($('list'));
   $('more').textContent = np > 1 ? 'الصفحة ' + ar(spg + 1) + ' من ' + ar(np) + ' · ' + ar(results.length) + ' نتيجة' : '';
   $('spager').innerHTML = np > 1 ? (spg > 0 ? '<button type="button" class="chip" data-act="sprev">‹ السابق</button>' : '<span></span>') +
     (spg < np - 1 ? '<button type="button" class="chip on" data-act="snext">التالي ›</button>' : '<span></span>') : '';
@@ -189,7 +190,7 @@ function renderBrowse() {
       (pg > 0 ? '<button type="button" class="chip" data-act="prev">‹ السابق</button>' : sc > 0 ? '<button type="button" class="chip" data-act="prevsec">‹ الكتاب السابق</button>' : '<span></span>') +
       (pg < pages - 1 ? '<button type="button" class="chip on" data-act="next">التالي ›</button>' : sc < secs.length - 1 ? '<button type="button" class="chip on" data-act="nextsec">الكتاب التالي ›</button>' : '<span></span>') + '</div>';
   }
-  v.innerHTML = h;
+  v.innerHTML = h; decorNotes(v);
 }
 function setMode(m) {
   $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l'; $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
@@ -250,8 +251,67 @@ const inList = (l, i) => l.items.some((it) => it[0] === i);
 const visItems = (l) => l.items.filter((it) => !HID.has(it[0]));
 const inAny = (i) => LISTS.some((l) => inList(l, i));
 const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- خواطري: personal note per hadith (localStorage, [rowIndex, fingerprint, text]) ----
+const NKEY = 'sahih.notes.v1';
+let NOTES = [], curN = -1;
+function loadNotes() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
+  const raw = o && Array.isArray(o.notes) ? o.notes.filter((n) => Array.isArray(n) && typeof n[2] === 'string' && n[2].trim()) : [];
+  let first = null, changed = false; NOTES = [];
+  raw.forEach((n) => {
+    const i = n[0], f = n[1];
+    if (idx[i] !== undefined && fpr(i) === f) { NOTES.push([i, f, n[2]]); return; }
+    changed = true;
+    if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
+    if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
+  });
+  if (changed) saveNotes();
+}
+function saveNotes() {
+  try { localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes: NOTES })); return true; }
+  catch (e) { alert('تعذّر حفظ الخواطر على الجهاز: ' + e.message); return false; }
+}
+const noteOf = (i) => { const n = NOTES.find((x) => x[0] === i); return n ? n[2] : ''; };
+function setNote(i, t) {
+  t = t.trim().slice(0, 2000);
+  NOTES = NOTES.filter((x) => x[0] !== i);
+  if (t) NOTES.push([i, fpr(i), t]);
+  return saveNotes();
+}
+function nbBtn(i) {
+  return '<button type="button" class="nb' + (noteOf(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="خاطرة على الحديث" title="خاطرتي"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg></button>';
+}
+function noteBlk(i) { const t = noteOf(i); return t ? '<div class="nt" data-ni="' + i + '"><b>خاطرتي:</b> ' + esc(t).replace(/\n/g, '<br>') + '</div>' : ''; }
+function decorNotes(root) {
+  (root || document).querySelectorAll('article.card').forEach((c) => {
+    const old = c.querySelector('.nt'); if (old) old.remove();
+    const rd = c.querySelector('.rd'); if (!rd) return;
+    const h = noteBlk(+rd.dataset.i); if (h) c.insertAdjacentHTML('beforeend', h);
+  });
+}
+function refreshNb() {
+  document.querySelectorAll('.nb').forEach((b) => b.classList.toggle('on', !!noteOf(+b.dataset.i)));
+  decorNotes(document);
+}
+function openNote(i) {
+  curN = i; $('nTxt').value = noteOf(i); $('nDel').hidden = !noteOf(i); $('nOv').hidden = false; $('nTxt').focus();
+}
+function closeNote() { $('nOv').hidden = true; curN = -1; if (!$('listsView').hidden && lv === '#n') renderLists(); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.nb'); if (!b) return;
+  openNote(+b.dataset.i);
+});
+$('nOv').addEventListener('click', (e) => {
+  if (e.target === $('nOv') || e.target.id === 'nClose') { closeNote(); return; }
+  if (e.target.id === 'nSave') { if (setNote(curN, $('nTxt').value)) { refreshNb(); closeNote(); } return; }
+  if (e.target.id === 'nDel') { if (confirm('تحذف الخاطرة؟')) { setNote(curN, ''); refreshNb(); closeNote(); } }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv').hidden) closeNote(); });
+
 function lbBtn(i) {
-  return '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
+  return nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
 }
 function refreshLb() {
   document.querySelectorAll('.lb').forEach((b) => b.classList.toggle('on', inAny(+b.dataset.i)));
@@ -298,15 +358,24 @@ function b64e(s) { return btoa(unescape(encodeURIComponent(s))); }
 function b64d(s) { return decodeURIComponent(escape(atob(s))); }
 function renderLists() {
   const v = $('listsView'); let h = '';
-  const l = lv ? findList(lv) : null;
-  if (!l) {
+  const l = lv && lv !== '#n' ? findList(lv) : null;
+  if (lv === '#n') {
+    const ns = NOTES.filter((n) => !HID.has(n[0])).sort((x, y) => x[0] - y[0]), pages = Math.max(1, Math.ceil(ns.length / PAGE));
+    if (lpg >= pages) lpg = pages - 1;
+    h = '<button type="button" class="back" data-act="lback">› قوائمي</button><h2 class="bh">خواطري</h2><p class="muted">' + ar(ns.length) + ' خاطرة' + (ns.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p><div>' +
+      (ns.length ? ns.slice(lpg * PAGE, (lpg + 1) * PAGE).map((n, k) => { const i = n[0];
+        return '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(lpg * PAGE + k + 1) + '. </span>' + renderRow(i) +
+          '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>'; }).join('')
+        : '<p class="note">مفيش خواطر لسه. اضغط أيقونة الخاطرة (💬) تحت أي حديث واكتب خاطرتك.</p>') + '</div>' +
+      (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
+  } else if (!l) {
     lv = '';
-    h = '<h2 class="bh">قوائمي</h2>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
+    h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => !HID.has(n[0])).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
       '<li><button type="button" class="bitem" data-open="' + x.id + '"><span class="bname">' + esc(x.name) + '</span><span class="bsub">' + ar(visItems(x).length) + ' حديثًا</span></button></li>').join('') + '</ul>'
       : '<p class="note">مفيش قوائم لسه. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم اللي تحبه، زي «الجنة».</p>') +
       '<div class="lsnew"><input id="newName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" class="chip on" data-act="mk">إنشاء</button></div>' +
-      '<details><summary>نسخة احتياطية للقوائم</summary><p class="muted">انسخ هذا الكود واحفظه. لو اتمسحت بيانات التطبيق الصقه هنا ورجّع قوائمك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length ? 'HL1:' + b64e(JSON.stringify(LISTS)) : '') + '</textarea>' +
-      '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
+      '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. لو اتمسحت بيانات التطبيق الصقه هنا ورجّع قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
+      '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1: أو HL2:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
   } else {
     const items = visItems(l), pages = Math.max(1, Math.ceil(items.length / PAGE));
     if (lpg >= pages) lpg = pages - 1;
@@ -318,10 +387,10 @@ function renderLists() {
         : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
-  v.innerHTML = h;
+  v.innerHTML = h; decorNotes(v);
 }
 $('listsView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || t.classList.contains('lb')) return;
+  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb')) return;
   if (t.classList.contains('rd')) {
     const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
     const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
@@ -339,9 +408,13 @@ $('listsView').addEventListener('click', (e) => {
   else if (a === 'lrestore') {
     const txt = $('lrestore').value.trim();
     try {
-      if (!txt.startsWith('HL1:')) throw 0;
-      const inc = JSON.parse(b64d(txt.slice(4)));
-      if (!Array.isArray(inc)) throw 0;
+      if (!txt.startsWith('HL1:') && !txt.startsWith('HL2:')) throw 0;
+      const pj = JSON.parse(b64d(txt.slice(4)));
+      const inc = txt.startsWith('HL2:') ? pj.l : pj, inN = txt.startsWith('HL2:') ? pj.n : [];
+      if (!Array.isArray(inc) || !Array.isArray(inN)) throw 0;
+      inN.forEach((n) => { if (!Array.isArray(n) || typeof n[2] !== 'string' || !n[2].trim() || idx[n[0]] === undefined || fpr(n[0]) !== n[1]) return;
+        const cur = noteOf(n[0]); if (!cur) setNote(n[0], n[2]); else if (cur.trim() !== n[2].trim() && !cur.includes(n[2].trim())) setNote(n[0], cur + '\n— — —\n' + n[2]); });
+      refreshNb();
       inc.forEach((x) => { if (!x || typeof x.name !== 'string' || !Array.isArray(x.items)) return;
         const l2 = addList(x.name); if (!l2) return;
         x.items.forEach((it) => { if (Array.isArray(it) && idx[it[0]] !== undefined && fpr(it[0]) === it[1] && !inList(l2, it[0])) l2.items.push([it[0], it[1]]); }); });
@@ -357,7 +430,7 @@ function init(data) {
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = decode(saved);
-  loadLists();
+  loadLists(); loadNotes();
   $('fact').textContent = ar(rows.length - HID.size) + ' حديثًا';
   $('progress').hidden = false;
   $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';

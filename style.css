@@ -164,3 +164,12 @@ body.barhide .totop{bottom:22px}
 .lsc{font-size:13px;color:var(--ink2)}
 .lsnew{display:flex;gap:8px;margin:12px 0}
 .lsnew input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--ink)}
+
+.nb{width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;padding:0}
+.nb svg{stroke:var(--ink4);stroke-width:1.8}
+.nb.on svg{stroke:#e08a00;stroke-width:2.2;fill:#fff3d6}
+html.dark .nb.on svg{fill:#4a3a12}
+.nt{margin:6px 0 2px;padding:10px 12px;border-radius:10px;background:#fff6dd;border:1px solid #f0d9a0;color:#2b2220;font-size:15px;line-height:1.9;white-space:normal}
+html.dark .nt{background:#2f2713;border-color:#5a4a1f;color:var(--ink)}
+.ntxt{direction:rtl;font-family:inherit;font-size:16px;line-height:1.8;width:100%;box-sizing:border-box;resize:vertical}
+.nacts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
