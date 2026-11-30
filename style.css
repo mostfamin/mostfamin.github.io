@@ -137,3 +137,12 @@ body.barhide .totop{bottom:22px}
 @font-face { font-family: "Tajawal"; src: url("./Tajawal-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
 .hero .title { font-family: "Tajawal", "Noto Naskh Arabic", sans-serif; font-weight: 700; line-height: 1.35; text-shadow: 0 2px 3px rgba(0,0,0,.5); }
 .hero .sub { font-family: "Tajawal", "Noto Naskh Arabic", sans-serif; font-weight: 700; font-size: clamp(11px, 3.05vw, 18px); white-space: nowrap; }
+
+.tlbl{font-size:14px}
+.aboutov{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.aboutov[hidden]{display:none}
+.aboutbox{background:var(--page);color:var(--ink);border:1px solid var(--line);border-radius:16px;max-width:520px;width:100%;max-height:85vh;overflow:auto;padding:18px 20px;line-height:1.9;font-size:16px;text-align:right}
+.aboutbox h2{margin:0 0 8px;font-size:20px;color:var(--teal)}
+.aboutbox p{margin:0 0 10px}
+.aboutmeta{color:var(--ink2);border-top:1px solid var(--line);padding-top:10px;font-size:15px}
+.aboutx{margin:6px auto 0;justify-content:center}

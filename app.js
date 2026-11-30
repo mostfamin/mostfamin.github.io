@@ -296,3 +296,12 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
     last = y;
   }, { passive: true });
 })();
+
+(function () {
+  var ov = $('aboutOv');
+  function show(v) { ov.hidden = !v; }
+  $('aboutBtn').addEventListener('click', function () { show(true); });
+  $('aboutClose').addEventListener('click', function () { show(false); });
+  ov.addEventListener('click', function (e) { if (e.target === ov) show(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') show(false); });
+})();

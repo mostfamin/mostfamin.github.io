@@ -1,4 +1,4 @@
-const CACHE = 'sahih-v14';
+const CACHE = 'sahih-v15';
 const FILES = ['./', './index.html', './app.js', './style.css', './data.gz', './index.json', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
