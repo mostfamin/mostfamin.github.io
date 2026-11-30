@@ -37,7 +37,7 @@ function renderMatn(matn, book, allowParen) {
 
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
-let rows = [], idx = [], tok = [], bits = null, nbytes = 0;
+let rows = [], idx = [], tok = [], bits = null, nbytes = 0, HID = new Set();
 let sel = new Set(), persisted = false;
 const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
 function encode() { let b = ''; for (let i = 0; i < bits.length; i++) b += String.fromCharCode(bits[i]); return btoa(b); }
@@ -53,6 +53,7 @@ function save() {
 
 async function loadData() {
   try { INDEX = (await (await fetch('index.json')).json()).map((x) => x); } catch (e) {}
+  try { HID = new Set(await (await fetch('hidden.json')).json()); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
   const res = await fetch('data.gz');
   if (!res.ok) throw new Error('fetch');
   const s = res.body.pipeThrough(new DecompressionStream('gzip'));
@@ -63,6 +64,7 @@ function stats() {
   const tot = BOOK_NAMES.map(() => 0), rd = BOOK_NAMES.map(() => 0);
   let all = 0;
   for (let i = 0; i < rows.length; i++) {
+    if (HID.has(i)) continue;
     const r = isBit(i); if (r) all++;
     for (let b = 0; b < BOOK_NAMES.length; b++) if (rows[i][1].includes(BOOK_NAMES[b])) { tot[b]++; if (r) rd[b]++; }
   }
@@ -75,7 +77,7 @@ function arc(cx, cy, r, a0, a1) {
   return 'M' + cx + ' ' + cy + 'L' + x0 + ' ' + y0 + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + x1 + ' ' + y1 + 'Z';
 }
 function renderCharts(s) {
-  const total = rows.length, pct = total ? s.all / total : 0;
+  const total = rows.length - HID.size, pct = total ? s.all / total : 0;
   // 1. donut
   const R = 54, C = 2 * Math.PI * R;
   const donut = '<div class="chart"><h4>نسبة المقروء من الكل</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="نسبة المقروء"><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="#e6dfda" stroke-width="22"/><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="url(#g1)" stroke-width="22" stroke-dasharray="' + (C * pct) + ' ' + C + '" transform="rotate(-90 80 80)" stroke-linecap="butt"/><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43a047"/><stop offset="1" stop-color="#00acc1"/></linearGradient></defs><text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="#2b2220">' + ar(Math.round(pct * 1000) / 10) + '٪</text><text x="80" y="100" text-anchor="middle" font-size="11" fill="#5b4f4b">' + ar(s.all) + ' من ' + ar(total) + '</text></svg></div>';
@@ -121,6 +123,7 @@ function search() {
   results = []; spg = 0;
   if (phrase) {
     for (let i = 0; i < idx.length; i++) {
+      if (HID.has(i)) continue;
       if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
       const t = idx[i];
       const ok = !multi ? (exact ? tok[i].has(phrase) : t.indexOf(phrase) !== -1)
@@ -201,7 +204,7 @@ function init(data) {
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = decode(saved);
-  $('fact').textContent = ar(rows.length) + ' حديثًا';
+  $('fact').textContent = ar(rows.length - HID.size) + ' حديثًا';
   $('progress').hidden = false;
   $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';
   $('chips').innerHTML = BOOKS.map((b) => '<button type="button" class="chip' + ((b === 'الكل' ? !sel.size : sel.has(b)) ? ' on' : '') + '" data-b="' + b + '" aria-pressed="' + ((b === 'الكل' ? !sel.size : sel.has(b))) + '">' + b + '</button>').join('');
