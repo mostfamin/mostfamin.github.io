@@ -218,6 +218,7 @@ $('spager').addEventListener('click', (e) => {
   spg += t.dataset.act === 'snext' ? 1 : -1; renderResults(); $('count').scrollIntoView();
 });
 $('q').addEventListener('input', search);
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
 $('exact').addEventListener('change', search);
 $('list').addEventListener('click', (e) => {
   const b = e.target.closest('.rd'); if (!b) return;
@@ -249,6 +250,7 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
   function applyTheme() {
     document.documentElement.classList.toggle('dark', dark);
     var b = $('darkBtn'); b.classList.toggle('on', dark); b.setAttribute('aria-pressed', dark);
+    b.querySelector('svg').innerHTML = dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>';
   }
   applyTheme();
   $('darkBtn').addEventListener('click', function () {
