@@ -22,6 +22,8 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .foot2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .book { margin: 0; font-size: 13px; font-weight: 600; color: var(--teal); }
 .aya { color: #c62828; }
+.weak { color: #1565c0; }
+.pq { font-weight: 700; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
 .rd { width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .rd svg path { fill: none; stroke: var(--ink4); stroke-width: 1.8; stroke-linejoin: round; }

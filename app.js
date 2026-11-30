@@ -35,6 +35,25 @@ function renderMatn(matn, book, allowParen) {
   return out;
 }
 
+let WEAK = {};
+function renderRow(i) {
+  const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [];
+  const q = [];
+  if ((t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
+  if (!w.length && !q.length) return renderMatn(t, b);
+  const cuts = new Set([0, t.length]);
+  w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); q.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
+  const c = Array.from(cuts).sort((x, y) => x - y);
+  let out = '';
+  for (let k = 0; k < c.length - 1; k++) {
+    const x = c[k], y = c[k + 1];
+    let h = renderMatn(t.slice(x, y), b);
+    if (w.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<span class="weak">' + h + '</span>';
+    if (q.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<b class="pq">' + h + '</b>';
+    out += h;
+  }
+  return out;
+}
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
 let rows = [], idx = [], tok = [], bits = null, nbytes = 0, HID = new Set();
@@ -53,6 +72,7 @@ function save() {
 
 async function loadData() {
   try { INDEX = (await (await fetch('index.json')).json()).map((x) => x); } catch (e) {}
+  try { WEAK = await (await fetch('weak.json')).json(); } catch (e) {}
   try { HID = new Set(await (await fetch('hidden.json')).json()); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
   const res = await fetch('data.gz');
   if (!res.ok) throw new Error('fetch');
@@ -138,7 +158,7 @@ function search() {
 function renderResults() {
   const SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
   $('list').innerHTML = results.slice(spg * LIMIT, (spg + 1) * LIMIT).map((i, n) =>
-    '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(spg * LIMIT + n + 1) + '. </span>' + renderMatn(rows[i][0], rows[i][1]) +
+    '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(spg * LIMIT + n + 1) + '. </span>' + renderRow(i) +
     '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i +
     '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG + '</button></div></article>').join('');
   const np = Math.ceil(results.length / LIMIT);
@@ -164,7 +184,7 @@ function renderBrowse() {
     const secs = INDEX[bk].secs, list = secs[sc][1], pages = Math.ceil(list.length / PAGE);
     h = '<button type="button" class="back" data-act="secs">› ' + BOOK_NAMES[bk] + '</button><h2 class="bh">كتاب ' + secs[sc][0] + '</h2><p class="muted">' + ar(list.length) + ' حديثًا · الصفحة ' + ar(pg + 1) + ' من ' + ar(pages) + '</p><div>' +
       list.slice(pg * PAGE, (pg + 1) * PAGE).map((i, n) =>
-        '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(pg * PAGE + n + 1) + '. </span>' + renderMatn(rows[i][0], rows[i][1]) +
+        '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(pg * PAGE + n + 1) + '. </span>' + renderRow(i) +
         '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>').join('') + '</div><div class="pager">' +
       (pg > 0 ? '<button type="button" class="chip" data-act="prev">‹ السابق</button>' : sc > 0 ? '<button type="button" class="chip" data-act="prevsec">‹ الكتاب السابق</button>' : '<span></span>') +
       (pg < pages - 1 ? '<button type="button" class="chip on" data-act="next">التالي ›</button>' : sc < secs.length - 1 ? '<button type="button" class="chip on" data-act="nextsec">الكتاب التالي ›</button>' : '<span></span>') + '</div>';
@@ -293,7 +313,7 @@ function renderLists() {
     h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + ' حديثًا' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
       '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div><div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
-        return '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(lpg * PAGE + n + 1) + '. </span>' + renderMatn(rows[i][0], rows[i][1]) +
+        return '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(lpg * PAGE + n + 1) + '. </span>' + renderRow(i) +
           '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p><button type="button" class="chip rm" data-rm="' + i + '">شيل من القائمة</button>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>'; }).join('')
         : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
