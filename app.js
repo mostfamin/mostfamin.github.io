@@ -241,3 +241,43 @@ if (navigator.storage && navigator.storage.persist) navigator.storage.persist().
 function u(){b.hidden=(window.pageYOffset||document.documentElement.scrollTop)<400}
 window.addEventListener('scroll',u,{passive:true});u();
 b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});})();
+
+(function(){
+  var TKEY = 'sahih.theme.v1', FKEY = 'sahih.fs.v1';
+  var dark = false;
+  try { dark = localStorage.getItem(TKEY) === '1'; } catch (e) {}
+  function applyTheme() {
+    document.documentElement.classList.toggle('dark', dark);
+    var b = $('darkBtn'); b.classList.toggle('on', dark); b.setAttribute('aria-pressed', dark);
+  }
+  applyTheme();
+  $('darkBtn').addEventListener('click', function () {
+    dark = !dark;
+    try { localStorage.setItem(TKEY, dark ? '1' : '0'); } catch (e) {}
+    applyTheme();
+  });
+  var fs = 'm';
+  try { fs = localStorage.getItem(FKEY) || 'm'; } catch (e) {}
+  if (fs !== 's' && fs !== 'm' && fs !== 'l') fs = 'm';
+  function applyFs() {
+    document.documentElement.classList.toggle('fs-s', fs === 's');
+    document.documentElement.classList.toggle('fs-l', fs === 'l');
+    document.querySelectorAll('.fbtn').forEach(function (b) { b.classList.toggle('on', b.dataset.fs === fs); });
+  }
+  applyFs();
+  document.querySelectorAll('.fbtn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      fs = b.dataset.fs;
+      try { localStorage.setItem(FKEY, fs); } catch (e) {}
+      applyFs();
+    });
+  });
+  $('shareBtn').addEventListener('click', function () {
+    var url = 'https://mostfamin.github.io/';
+    var data = { title: 'صحيح الكتب الستة', text: 'صحيح الكتب الستة: بحث وفهرس وتتبّع قراءة', url: url };
+    if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+    var done = function () { $('shareMsg').textContent = 'اتنسخ الرابط'; setTimeout(function () { $('shareMsg').textContent = ''; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { window.prompt('انسخ الرابط:', url); });
+    else window.prompt('انسخ الرابط:', url);
+  });
+})();
