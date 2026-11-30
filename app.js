@@ -38,7 +38,7 @@ function renderMatn(matn, book, allowParen) {
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
 let rows = [], idx = [], tok = [], bits = null, nbytes = 0;
-let book = 'الكل', persisted = false;
+let sel = new Set(), persisted = false;
 const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
 function encode() { let b = ''; for (let i = 0; i < bits.length; i++) b += String.fromCharCode(bits[i]); return btoa(b); }
 function decode(code) {
@@ -121,7 +121,7 @@ function search() {
   results = []; spg = 0;
   if (phrase) {
     for (let i = 0; i < idx.length; i++) {
-      if (book !== 'الكل' && !rows[i][1].includes(book)) continue;
+      if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
       const t = idx[i];
       const ok = !multi ? (exact ? tok[i].has(phrase) : t.indexOf(phrase) !== -1)
         : exact ? (' ' + t + ' ').indexOf(' ' + phrase + ' ') !== -1 : t.indexOf(phrase) !== -1;
@@ -129,7 +129,7 @@ function search() {
     }
   }
   $('hint').hidden = !!phrase;
-  $('count').textContent = !phrase ? '' : results.length === 0 ? 'مفيش نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (book !== 'الكل' ? ' في ' + book : '');
+  $('count').textContent = !phrase ? '' : results.length === 0 ? 'مفيش نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (sel.size ? ' في ' + Array.from(sel).join(' و') : '');
   renderResults();
 }
 function renderResults() {
@@ -204,13 +204,15 @@ function init(data) {
   $('fact').textContent = ar(rows.length) + ' حديثًا';
   $('progress').hidden = false;
   $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';
-  $('chips').innerHTML = BOOKS.map((b) => '<button type="button" class="chip' + (b === book ? ' on' : '') + '" data-b="' + b + '">' + b + '</button>').join('');
+  $('chips').innerHTML = BOOKS.map((b) => '<button type="button" class="chip' + ((b === 'الكل' ? !sel.size : sel.has(b)) ? ' on' : '') + '" data-b="' + b + '" aria-pressed="' + ((b === 'الكل' ? !sel.size : sel.has(b))) + '">' + b + '</button>').join('');
   renderProgress(); search();
 }
 $('chips').addEventListener('click', (e) => {
   const b = e.target.closest('.chip'); if (!b) return;
-  book = b.dataset.b;
-  document.querySelectorAll('#chips .chip').forEach((c) => c.classList.toggle('on', c.dataset.b === book));
+  const nm = b.dataset.b;
+  if (nm === 'الكل') sel.clear(); else if (sel.has(nm)) sel.delete(nm); else sel.add(nm);
+  if (sel.size === BOOK_NAMES.length) sel.clear();
+  document.querySelectorAll('#chips .chip').forEach((c) => { const on = c.dataset.b === 'الكل' ? !sel.size : sel.has(c.dataset.b); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
   search();
 });
 $('spager').addEventListener('click', (e) => {
@@ -282,4 +284,15 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { window.prompt('انسخ الرابط:', url); });
     else window.prompt('انسخ الرابط:', url);
   });
+})();
+
+(function(){
+  var bar = $('toolbar'), last = window.pageYOffset || 0;
+  window.addEventListener('scroll', function () {
+    var y = window.pageYOffset || 0, d = y - last;
+    if (Math.abs(d) < 8) return;
+    bar.classList.toggle('hide', d > 0 && y > 60);
+    document.body.classList.toggle('barhide', d > 0 && y > 60);
+    last = y;
+  }, { passive: true });
 })();

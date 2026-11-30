@@ -126,3 +126,12 @@ html.dark .back{color:var(--teal)}
 html.dark .card.read{background:rgba(92,196,145,.10)}
 
 .tbtn{padding:8px 14px}.fbtn{display:flex;align-items:center;justify-content:center;min-width:44px;padding:8px 10px}.tbtn svg{width:22px;height:22px}
+
+.hero .sub{margin:2px 10px 8px;font-family:"LaylaThuluth","Noto Naskh Arabic",serif;font-size:clamp(17px,4.6vw,26px);line-height:1.6;color:#f7e7ad;text-shadow:0 2px 4px rgba(0,0,0,.45)}
+body{padding-bottom:76px}
+.tools{position:fixed;left:0;right:0;bottom:0;z-index:60;justify-content:center;margin:0;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:var(--raised,#fff);border-top:1px solid var(--line);box-shadow:0 -2px 10px rgba(0,0,0,.12);transition:transform .25s ease}
+.tools.hide{transform:translateY(110%)}
+.tools .sharemsg{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:6px;background:var(--ink);color:var(--page);padding:4px 10px;border-radius:999px}
+.tools .sharemsg:empty{display:none}
+.totop{bottom:84px;transition:bottom .25s ease}
+body.barhide .totop{bottom:22px}
