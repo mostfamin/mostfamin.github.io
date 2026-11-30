@@ -134,3 +134,5 @@ body{padding-bottom:76px}
 .tools .sharemsg:empty{display:none}
 .totop{bottom:84px;transition:bottom .25s ease}
 body.barhide .totop{bottom:22px}
+@font-face { font-family: "ArefRuqaa"; src: url("./ArefRuqaa-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
+.hero .title { font-family: "ArefRuqaa", "LaylaThuluth", "Noto Naskh Arabic", serif; font-weight: 700; font-size: clamp(40px, 11.5vw, 80px); line-height: 1.35; }
