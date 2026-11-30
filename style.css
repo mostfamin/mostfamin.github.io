@@ -146,3 +146,19 @@ body.barhide .totop{bottom:22px}
 .aboutbox p{margin:0 0 10px}
 .aboutmeta{color:var(--ink2);border-top:1px solid var(--line);padding-top:10px;font-size:15px}
 .aboutx{margin:6px auto 0;justify-content:center}
+
+/* قوائمي */
+.foot2 .book{flex:1}
+.lb{width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;padding:0}
+.lb svg{stroke:var(--ink4);stroke-width:1.8}
+.lb.on svg{stroke:var(--teal);stroke-width:2.2}
+.tab{font-size:.95rem;padding:10px 4px}
+.lacts{display:flex;gap:8px;margin:6px 0 10px}
+.chip.rm{min-height:34px;padding:4px 10px;font-size:12px}
+.lsul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px}
+.lsrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.lsrow input{width:20px;height:20px;accent-color:var(--teal)}
+.lsn{flex:1;font-size:17px}
+.lsc{font-size:13px;color:var(--ink2)}
+.lsnew{display:flex;gap:8px;margin:12px 0}
+.lsnew input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--ink)}
