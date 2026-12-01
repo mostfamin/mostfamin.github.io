@@ -331,7 +331,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('.rb'); if (!b) return;
   const i = +b.dataset.i; if (!rows[i]) return;
   const msg = 'بلاغ عن مشكلة في حديث (تطبيق صحيح الكتب الستة)\nرقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 300) + '\nالمشكلة: ';
-  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  window.open('https://wa.me/201276883585?text=' + encodeURIComponent(msg), '_blank', 'noopener');
 });
 function lbBtn(i) {
   return rbBtn(i) + nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
