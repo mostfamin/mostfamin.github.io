@@ -173,3 +173,6 @@ html.dark .nb.on svg{fill:#4a3a12}
 html.dark .nt{background:#2f2713;border-color:#5a4a1f;color:var(--ink)}
 .ntxt{direction:rtl;font-family:inherit;font-size:16px;line-height:1.8;width:100%;box-sizing:border-box;resize:vertical}
 .nacts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+
+.rb{width:44px;height:44px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;padding:0}
+.rb svg{stroke:var(--ink4);stroke-width:1.8}

@@ -324,8 +324,17 @@ $('nOv').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv').hidden) closeNote(); });
 
+function rbBtn(i) {
+  return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg></button>';
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.rb'); if (!b) return;
+  const i = +b.dataset.i; if (!rows[i]) return;
+  const msg = 'بلاغ عن مشكلة في حديث (تطبيق صحيح الكتب الستة)\nرقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 300) + '\nالمشكلة: ';
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+});
 function lbBtn(i) {
-  return nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
+  return rbBtn(i) + nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
 }
 function refreshLb() {
   document.querySelectorAll('.lb').forEach((b) => b.classList.toggle('on', inAny(+b.dataset.i)));
