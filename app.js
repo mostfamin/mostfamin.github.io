@@ -83,14 +83,35 @@ function save() {
   catch (e) { $('psave').textContent = 'تعذّر الحفظ على الجهاز: ' + e.message; }
 }
 
+// ---- data loading: network (with retries + mirrors), then a private IndexedDB copy ----
+function idbOpen() { return new Promise((res, rej) => { const r = indexedDB.open('sahih-data', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet(k) { try { const d = await idbOpen(); return await new Promise((res) => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function idbPut(k, v) { try { const d = await idbOpen(); await new Promise((res) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch (e) {} }
+async function tryFetch(url, ms, opts) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, Object.assign({ signal: c.signal }, opts || {})); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.arrayBuffer(); }
+  finally { clearTimeout(t); }
+}
+const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
+const isGz = (b) => b.byteLength > 1000000 && new Uint8Array(b)[0] === 0x1f && new Uint8Array(b)[1] === 0x8b;
+const isJson = (b) => { try { JSON.parse(new TextDecoder().decode(b)); return true; } catch (e) { return false; } };
+async function getFile(name, ok) {
+  const have = await idbGet(name), ms = have ? 20000 : 90000;
+  const plan = [[name, {}, true], [name, { cache: 'reload' }, true], [MIRRORS[0] + name, {}, false], [MIRRORS[1] + name, {}, false]];
+  let err = null;
+  for (const [u, o, own] of plan) {
+    try { const b = await tryFetch(u, ms, o); if (!ok(b)) throw new Error('bad file'); if (own) idbPut(name, b); return b; }
+    catch (e) { err = e; }
+  }
+  if (have && ok(have)) return have;
+  throw err || new Error('load failed');
+}
 async function loadData() {
-  try { INDEX = (await (await fetch('index.json')).json()).map((x) => x); } catch (e) {}
-  try { WEAK = await (await fetch('weak.json')).json(); } catch (e) {}
-  try { HID = new Set(await (await fetch('hidden.json')).json()); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
-  let res = await fetch('data.gz');
-  if (!res.ok) res = await fetch('data.gz', { cache: 'reload' });
-  if (!res.ok) throw new Error('fetch ' + res.status);
-  const s = res.body.pipeThrough(new DecompressionStream('gzip'));
+  try { INDEX = JSON.parse(new TextDecoder().decode(await getFile('index.json', isJson))).map((x) => x); } catch (e) {}
+  try { WEAK = JSON.parse(new TextDecoder().decode(await getFile('weak.json', isJson))); } catch (e) {}
+  try { HID = new Set(JSON.parse(new TextDecoder().decode(await getFile('hidden.json', isJson)))); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
+  const buf = await getFile('data.gz', isGz);
+  const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(s).text());
 }
 
@@ -490,7 +511,10 @@ $('restoreBtn').addEventListener('click', () => {
   bits = nb; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
-loadData().then(init).catch((er) => { $('fact').textContent = 'المتصفح مش قادر يحمّل البيانات (' + (er && er.message || er) + '). حدّث الصفحة أو جرّب Chrome حديث.'; });
+loadData().then(init).catch((er) => {
+  $('fact').innerHTML = 'المتصفح مش قادر يحمّل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ومتتأثرش. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
+  const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
