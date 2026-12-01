@@ -65,6 +65,19 @@ function decode(code) {
   try { const b = atob(code); for (let i = 0; i < Math.min(b.length, nbytes); i++) o[i] = b.charCodeAt(i); } catch (e) {}
   return o;
 }
+// Returns the progress bytes only for a complete, well-formed code; null otherwise.
+function readCode(code) {
+  code = String(code || '').replace(/\s+/g, '');
+  if (code.slice(0, 4) !== 'HR1:') return null;
+  const s = code.slice(4);
+  if (!s || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  let b;
+  try { b = atob(s); } catch (e) { return null; }
+  if (b.length < nbytes) return null;
+  const o = new Uint8Array(nbytes);
+  for (let i = 0; i < nbytes; i++) o[i] = b.charCodeAt(i);
+  return o;
+}
 function save() {
   try { localStorage.setItem(KEY, encode()); $('psave').textContent = 'محفوظ على الجهاز.'; }
   catch (e) { $('psave').textContent = 'تعذّر الحفظ على الجهاز: ' + e.message; }
@@ -101,24 +114,24 @@ function renderCharts(s) {
   // 1. donut
   const R = 54, C = 2 * Math.PI * R;
   const donut = '<div class="chart"><h4>نسبة المقروء من الكل</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="نسبة المقروء"><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="#e6dfda" stroke-width="22"/><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="url(#g1)" stroke-width="22" stroke-dasharray="' + (C * pct) + ' ' + C + '" transform="rotate(-90 80 80)" stroke-linecap="butt"/><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43a047"/><stop offset="1" stop-color="#00acc1"/></linearGradient></defs><text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="#2b2220">' + ar(Math.round(pct * 1000) / 10) + '٪</text><text x="80" y="100" text-anchor="middle" font-size="11" fill="#5b4f4b">' + ar(s.all) + ' من ' + ar(total) + '</text></svg></div>';
-  // 2. bars per book: read vs total
-  const BW = 300, BH = 190, bw = 34, gap = (BW - 6 * bw) / 7, maxT = Math.max.apply(null, s.rd) || 1;
+  // 2. bars per book: hadiths read in each book
+  const BW = 300, BH = 190, bw = 34, gap = (BW - 6 * bw) / 7, maxR = Math.max.apply(null, s.rd) || 1;
   let bars = '';
   BOOK_NAMES.forEach((n, b) => {
-    const x = gap + b * (bw + gap), ht = 130 * s.rd[b] / maxT, hr = 130 * s.rd[b] / maxT, y0 = 150;
-    bars += '<rect x="' + (BW - x - bw) + '" y="' + (y0 - ht) + '" width="' + bw + '" height="' + ht + '" rx="4" fill="' + COLORS[b] + '" opacity=".22"/>' +
-      '<rect x="' + (BW - x - bw) + '" y="' + (y0 - hr) + '" width="' + bw + '" height="' + hr + '" rx="4" fill="' + COLORS[b] + '"/>' +
-      '<text x="' + (BW - x - bw / 2) + '" y="' + (y0 - ht - 4) + '" text-anchor="middle" font-size="9" fill="#5b4f4b">' + ar(s.rd[b]) + '</text>' +
+    const x = gap + b * (bw + gap), hr = 130 * s.rd[b] / maxR, y0 = 150;
+    bars += '<rect x="' + (BW - x - bw) + '" y="' + (y0 - hr) + '" width="' + bw + '" height="' + hr + '" rx="4" fill="' + COLORS[b] + '"/>' +
+      '<text x="' + (BW - x - bw / 2) + '" y="' + (y0 - hr - 4) + '" text-anchor="middle" font-size="9" fill="#5b4f4b">' + ar(s.rd[b]) + '</text>' +
       '<text x="' + (BW - x - bw / 2) + '" y="166" text-anchor="middle" font-size="9" fill="#2b2220">' + n.replace('صحيح ', '') + '</text>';
   });
   const barch = '<div class="chart"><h4>المقروء من كل كتاب (عدد الأحاديث)</h4><svg viewBox="0 0 ' + BW + ' ' + BH + '" class="bars" role="img" aria-label="أعمدة الكتب">' + bars + '</svg></div>';
   // 3. pie share of reads
+  const sumRd = s.rd.reduce((a, v) => a + v, 0);
   let pie = '', a0 = -Math.PI / 2;
-  if (s.all) {
-    s.rd.forEach((v, b) => { if (!v) return; const a1 = a0 + 2 * Math.PI * v / s.all;
-      pie += v === s.all ? '<circle cx="80" cy="80" r="70" fill="' + COLORS[b] + '"/>' : '<path d="' + arc(80, 80, 70, a0, a1) + '" fill="' + COLORS[b] + '" stroke="#fff" stroke-width="1.5"/>'; a0 = a1; });
+  if (sumRd) {
+    s.rd.forEach((v, b) => { if (!v) return; const a1 = a0 + 2 * Math.PI * v / sumRd;
+      pie += v === sumRd ? '<circle cx="80" cy="80" r="70" fill="' + COLORS[b] + '"/>' : '<path d="' + arc(80, 80, 70, a0, a1) + '" fill="' + COLORS[b] + '" stroke="#fff" stroke-width="1.5"/>'; a0 = a1; });
   } else pie = '<circle cx="80" cy="80" r="70" fill="#e6dfda"/>';
-  const legend = BOOK_NAMES.map((n, b) => '<li><i style="background:' + COLORS[b] + '"></i>' + n + ' <b>' + ar(s.all ? Math.round(1000 * s.rd[b] / s.all) / 10 : 0) + '٪</b></li>').join('');
+  const legend = BOOK_NAMES.map((n, b) => '<li><i style="background:' + COLORS[b] + '"></i>' + n + ' <b>' + ar(sumRd ? Math.round(1000 * s.rd[b] / sumRd) / 10 : 0) + '٪</b></li>').join('');
   const piech = '<div class="chart"><h4>توزيع قراءتك على الكتب</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="توزيع القراءة">' + pie + '</svg><ul class="legend">' + legend + '</ul></div>';
   // 4. horizontal progress per book
   const hb = BOOK_NAMES.map((n, b) => { const p = s.tot[b] ? 100 * s.rd[b] / s.tot[b] : 0;
@@ -205,6 +218,7 @@ $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
 $('browseView').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.classList.contains('nb') || t.classList.contains('lb')) return;
   if (t.classList.contains('rd')) {
     const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
     const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
@@ -461,9 +475,9 @@ $('list').addEventListener('click', (e) => {
   save(); renderProgress();
 });
 $('restoreBtn').addEventListener('click', () => {
-  const t = $('restoreText').value.trim();
-  if (!t.startsWith('HR1:')) { $('restoreMsg').textContent = 'الكود غير صحيح'; return; }
-  bits = decode(t.slice(4)); save(); renderProgress(); search();
+  const nb = readCode($('restoreText').value);
+  if (!nb) { $('restoreMsg').textContent = 'الكود ناقص أو غير صحيح، والقراءة لم تتغير'; return; }
+  bits = nb; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 loadData().then(init).catch(() => { $('fact').textContent = 'المتصفح مش قادر يحمّل البيانات. جرّب Chrome حديث.'; });
