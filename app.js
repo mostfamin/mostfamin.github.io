@@ -87,8 +87,9 @@ async function loadData() {
   try { INDEX = (await (await fetch('index.json')).json()).map((x) => x); } catch (e) {}
   try { WEAK = await (await fetch('weak.json')).json(); } catch (e) {}
   try { HID = new Set(await (await fetch('hidden.json')).json()); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
-  const res = await fetch('data.gz');
-  if (!res.ok) throw new Error('fetch');
+  let res = await fetch('data.gz');
+  if (!res.ok) res = await fetch('data.gz', { cache: 'reload' });
+  if (!res.ok) throw new Error('fetch ' + res.status);
   const s = res.body.pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(s).text());
 }
@@ -218,7 +219,7 @@ $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
 $('browseView').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.classList.contains('nb') || t.classList.contains('lb')) return;
+  if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
   if (t.classList.contains('rd')) {
     const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
     const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
@@ -413,7 +414,7 @@ function renderLists() {
   v.innerHTML = h; decorNotes(v);
 }
 $('listsView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb')) return;
+  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb') || t.classList.contains('rb')) return;
   if (t.classList.contains('rd')) {
     const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
     const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
@@ -489,7 +490,7 @@ $('restoreBtn').addEventListener('click', () => {
   bits = nb; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
-loadData().then(init).catch(() => { $('fact').textContent = 'المتصفح مش قادر يحمّل البيانات. جرّب Chrome حديث.'; });
+loadData().then(init).catch((er) => { $('fact').textContent = 'المتصفح مش قادر يحمّل البيانات (' + (er && er.message || er) + '). حدّث الصفحة أو جرّب Chrome حديث.'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
