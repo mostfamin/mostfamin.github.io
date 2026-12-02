@@ -250,16 +250,64 @@ function renderBrowse() {
   v.innerHTML = h; decorNotes(v);
 }
 function setMode(m) {
-  $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l'; $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
-  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l'); $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l');
+  $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l'; $('narrView').hidden = m !== 'n';
+  $('searchView').hidden = m === 'b' || m === 't' || m === 'l' || m === 'n';
+  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l'); $('tabN').classList.toggle('on', m === 'n');
+  $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l' && m !== 'n');
   if (m === 'b') renderBrowse();
   if (m === 't') renderProgress();
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
+  if (m === 'n') openNarr();
 }
+// ---- الروايات: whole library grouped by narration (groups prebuilt in narr.json), ordered by Sahih Muslim chapters ----
+let NARR = null, NG = [], npg = 0;
+const NPAGE = 50;
+function narrCard(i, n) {
+  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(n) + '- </span>' + renderRow(rep) +
+    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p>' + lbBtn(rep) +
+    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div>';
+}
+async function openNarr() {
+  const v = $('narrView');
+  if (!NARR) {
+    v.innerHTML = '<p class="muted">بيجهّز الروايات…</p>';
+    try { NARR = JSON.parse(new TextDecoder().decode(await getFile('narr.json', isJson))); } catch (e) { v.innerHTML = '<p class="muted">تعذر تحميل الروايات.</p>'; return; }
+    const seen = new Set(); NG = [];
+    NARR.g.forEach(([ch, rs]) => {
+      const cards = [];
+      rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); cards.push(GRP[g].rep); });
+      if (cards.length) { cards.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b); NG.push([ch, cards]); }
+    });
+  }
+  renderNarr();
+}
+function renderNarr() {
+  const v = $('narrView'), np = Math.ceil(NG.length / NPAGE);
+  let h = '<p class="muted">' + ar(NG.length) + ' حديث بكل رواياته، مرتبة على أبواب صحيح مسلم · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>', last = -2;
+  NG.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
+    if (ch !== last) { h += '<h3 class="nch">' + esc(ch >= 0 ? 'كتاب ' + NARR.chaps[ch] + ' (ترتيب صحيح مسلم)' : 'أحاديث ليس لها موضع في ترتيب مسلم') + '</h3>'; last = ch; }
+    h += '<article class="ngrp">' + (cards.length > 1 ? '<p class="ngh">قال النبي ﷺ:</p>' : '') + cards.map((r, j) => narrCard(r, j + 1)).join('') + '</article>';
+  });
+  h += '<div class="pager">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
+    (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">التالي ›</button>' : '<span></span>') + '</div>';
+  v.innerHTML = h; decorNotes(v);
+}
+$('narrView').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
+  if (t.classList.contains('rd')) {
+    const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
+    t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
+  }
+  if (t.dataset.act === 'nprev') npg--; else if (t.dataset.act === 'nnext') npg++; else return;
+  renderNarr(); window.scrollTo(0, 0);
+});
 $('tabS').addEventListener('click', () => setMode('s'));
 $('tabB').addEventListener('click', () => setMode('b'));
 $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
+$('tabN').addEventListener('click', () => setMode('n'));
 $('browseView').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
