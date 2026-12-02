@@ -352,11 +352,50 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv'
 function rbBtn(i) {
   return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5"/><path d="M12 17.8v.2"/></svg></button>';
 }
+// ---- report a problem: in-app form -> ntfy.sh topic (read by the maintainer); queued while offline ----
+const RP_ENDPOINT = 'https://ntfy.sh/';
+const RP_TOPIC = 'sahih-reports-ZeZe4rA2mFiijGBVUJ8xOfW2';
+const RQKEY = 'sahih.reports.q';
+let rpI = -1;
+function rpQueue() { try { return JSON.parse(localStorage.getItem(RQKEY) || '[]'); } catch (e) { return []; } }
+function rpSave(q) { try { localStorage.setItem(RQKEY, JSON.stringify(q)); } catch (e) {} }
+async function rpPost(r) {
+  const res = await fetch(RP_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.id) throw new Error(j.error || ('HTTP ' + res.status));
+}
+let rpBusy = false;
+async function rpFlush() {
+  if (rpBusy) return;
+  let q = rpQueue(); if (!q.length || !navigator.onLine) return;
+  rpBusy = true;
+  try {
+    const left = [];
+    for (const r of q) { try { await rpPost(r); } catch (e) { left.push(r); } }
+    rpSave(left.concat(rpQueue().filter((x) => !q.some((y) => y.ts === x.ts))));
+  } finally { rpBusy = false; }
+}
+window.addEventListener('online', rpFlush);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.rb'); if (!b) return;
   const i = +b.dataset.i; if (!rows[i]) return;
-  const msg = 'بلاغ عن مشكلة في حديث (تطبيق صحيح الكتب الستة)\nرقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 300) + '\nالمشكلة: ';
-  window.open('https://wa.me/201276883585?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+  rpI = i; $('rpInfo').textContent = 'رقم الحديث ' + i + ' · ' + rows[i][1] + ' · ' + rows[i][0].replace(/[\u200f\u200e]/g, '').slice(0, 120) + '…';
+  $('rpTxt').value = ''; $('rpMsg').textContent = ''; $('rpSend').disabled = false; $('rpOv').hidden = false; $('rpTxt').focus();
+});
+$('rpClose').addEventListener('click', () => { $('rpOv').hidden = true; rpI = -1; });
+$('rpOv').addEventListener('click', (e) => { if (e.target === $('rpOv')) { $('rpOv').hidden = true; rpI = -1; } });
+$('rpSend').addEventListener('click', async () => {
+  const t = $('rpTxt').value.trim(); if (!t) { $('rpMsg').textContent = 'اكتب المشكلة الأول.'; return; }
+  if ($('rpBot').value) { $('rpOv').hidden = true; return; }
+  const i = rpI; if (!rows[i]) return;
+  const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now() };
+  $('rpSend').disabled = true; $('rpMsg').textContent = 'بيتبعت…';
+  try { await rpPost(r); $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
+  catch (er) {
+    if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'مفيش اتصال دلوقتي. البلاغ اتحفظ وهيتبعت لوحده أول ما النت يرجع.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
+    else { $('rpMsg').textContent = 'تعذّر الإرسال (' + (er && er.message || er) + '). جرّب تاني.'; $('rpSend').disabled = false; }
+  }
 });
 function lbBtn(i) {
   return rbBtn(i) + nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
@@ -518,6 +557,7 @@ loadData().then(init).catch((er) => {
   $('fact').innerHTML = 'المتصفح مش قادر يحمّل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ومتتأثرش. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
 });
+rpFlush();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 

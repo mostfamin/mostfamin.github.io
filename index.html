@@ -56,6 +56,17 @@
     <button type="button" id="aboutBtn" class="tbtn" aria-label="عن التطبيق" title="عن التطبيق"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg></button>
     <span id="shareMsg" class="sharemsg" role="status"></span>
   </div>
+<div id="rpOv" class="aboutov" hidden>
+  <div class="aboutbox" role="dialog" aria-modal="true" aria-labelledby="rpT">
+    <h2 id="rpT">الإبلاغ عن مشكلة في حديث</h2>
+    <p id="rpInfo" class="muted"></p>
+    <label for="rpTxt" class="muted">ما المشكلة؟ (مثلًا: زيادة في آخر المتن، خطأ في الكتاب)</label>
+    <textarea id="rpTxt" class="ntxt" rows="5" maxlength="1500" placeholder="اكتب المشكلة هنا" aria-label="المشكلة"></textarea>
+    <input id="rpBot" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+    <p id="rpMsg" class="muted" role="status"></p>
+    <div class="nacts"><button type="button" id="rpSend" class="chip on">إرسال البلاغ</button><button type="button" id="rpClose" class="chip">إلغاء</button></div>
+  </div>
+</div>
 <div id="nOv" class="aboutov" hidden>
   <div class="aboutbox" role="dialog" aria-modal="true" aria-labelledby="nT">
     <h2 id="nT">خاطرتك على الحديث</h2>
