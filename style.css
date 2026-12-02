@@ -15,6 +15,9 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .chip.on { background: var(--ink); border-color: var(--ink); color: var(--page); }
 .exact { display: flex; align-items: center; gap: 8px; color: var(--ink2); font-size: 14px; cursor: pointer; }
 .exact input { accent-color: var(--teal); width: 16px; height: 16px; }
+.opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+#sort { font: inherit; font-size: 14px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--ink); cursor: pointer; }
+.chd { margin: 16px 0 8px; font-size: 15px; font-weight: 700; color: var(--teal); }
 .card { padding: 14px 0; border-top: 1px solid var(--line); }
 .card.read { background: rgba(46,139,87,.07); }
 .matn { margin: 0 0 8px; font-size: 18px; line-height: 2.05; text-align: right; }

@@ -37,7 +37,8 @@
   <section class="search">
     <input id="q" type="search" enterkeyhint="search" placeholder="ابحث في متن الحديث…" aria-label="ابحث في متن الحديث" autocomplete="off">
     <div id="chips" class="chips" role="group" aria-label="الكتب"></div>
-    <label class="exact"><input id="exact" type="checkbox" checked><span>مطابق</span></label>
+    <div class="opts"><label class="exact"><input id="exact" type="checkbox" checked><span>مطابق</span></label>
+    <select id="sort" aria-label="ترتيب النتائج"><option value="def">ترتيب المصدر</option><option value="alpha">أبجدي (الحرف الأول)</option><option value="word">بالكلمة الأولى</option><option value="topic">بالموضوع (حسب أبواب الكتب)</option></select></div>
   </section>
   <p id="count" class="muted"></p>
   <div id="list"></div>
