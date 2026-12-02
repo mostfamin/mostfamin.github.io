@@ -172,9 +172,27 @@ function renderProgress() {
   $('code').value = 'HR1:' + encode();
 }
 
+// ---- ترتيب تشابه المتن: display order only (no merging). Similar matns come out next to each other. ----
+const SIMSTOP = new Set('قال يقول رسول الله صلي عليه وسلم ان انه عن في ما كان علي او ثم لا هو هذا من بن ابن عند له به فيه الذي كل اذا بين قد يا'.split(' '));
+const simTok = (i) => { const o = new Set(); idx[i].split(' ').forEach((w) => { w = w.replace(/^[وف]/, '').replace(/^[بلك](?=ال)/, '').replace(/^ال/, ''); if (w.length > 1 && !SIMSTOP.has(w)) o.add(w); }); return o; };
+function simOrder(res) {
+  const n = res.length; if (n < 2) return res;
+  const T = res.map((i) => simTok(repOf(i))), post = new Map();
+  T.forEach((st, k) => st.forEach((w) => { let l = post.get(w); if (!l) post.set(w, l = []); l.push(k); }));
+  const used = new Array(n).fill(false), out = [];
+  for (let k = 0; k < n; k++) {
+    if (used[k]) continue;
+    used[k] = true; out.push(res[k]);
+    const sc = new Map();
+    T[k].forEach((w) => { const l = post.get(w); if (l.length > 300) return; l.forEach((m) => { if (!used[m]) sc.set(m, (sc.get(m) || 0) + 1); }); });
+    const near = [];
+    sc.forEach((c, m) => { const sim = c / Math.sqrt(T[k].size * T[m].size); if (c >= 3 && sim >= 0.45) near.push([m, sim]); });
+    near.sort((x, y) => y[1] - x[1] || x[0] - y[0]).forEach(([m]) => { used[m] = true; out.push(res[m]); });
+  }
+  return out;
+}
 let results = [];
 let sortMode = 'def';
-let chapterOf = [];
 function search() {
   const words = norm($('q').value).split(' ').filter(Boolean);
   const phrase = words.join(' '), exact = $('exact').checked, multi = words.length > 1;
@@ -190,9 +208,7 @@ function search() {
     }
     const seenG = new Set();
     results = results.filter((i) => { const g = gOf[i]; if (seenG.has(g)) return false; seenG.add(g); return true; });
-    if (sortMode === 'alpha') results.sort((a, c) => idx[repOf(a)].localeCompare(idx[repOf(c)], 'ar'));
-    else if (sortMode === 'word') results.sort((a, c) => { const wa = idx[repOf(a)].split(' ')[0], wc = idx[repOf(c)].split(' ')[0]; return wa === wc ? idx[repOf(a)].localeCompare(idx[repOf(c)], 'ar') : wa.localeCompare(wc, 'ar'); });
-    else if (sortMode === 'topic') results.sort((a, c) => { const ca = chapterOf[repOf(a)] || { b: 99, s: 9999 }, cc = chapterOf[repOf(c)] || { b: 99, s: 9999 }; return (ca.b - cc.b) || (ca.s - cc.s) || (repOf(a) - repOf(c)); });
+    if (sortMode === 'sim') results = simOrder(results);
   }
   $('hint').hidden = !!phrase;
   $('count').textContent = !phrase ? '' : results.length === 0 ? 'مفيش نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (sel.size ? ' في ' + Array.from(sel).join(' و') : '');
@@ -200,11 +216,8 @@ function search() {
 }
 function renderResults() {
   const SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
-  let hh = '', lastCh = '';
-  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => {
-    if (sortMode === 'topic') { const ch = chapterOf[repOf(i)], lb = ch ? BOOK_NAMES[ch.b] + ' · كتاب ' + ch.name : 'بدون باب معروف'; if (lb !== lastCh) { hh += '<h3 class="chd">' + esc(lb) + '</h3>'; lastCh = lb; } }
-    hh += cardHTML(i, ar(spg * LIMIT + n + 1));
-  });
+  let hh = '';
+  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1)); });
   $('list').innerHTML = hh;
   const np = Math.ceil(results.length / LIMIT);
   decorNotes($('list'));
@@ -574,8 +587,6 @@ function init(data) {
   rows = data; nbytes = Math.ceil(rows.length / 8);
   idx = rows.map((r) => norm(r[0])); tok = idx.map((t) => new Set(t.split(' ')));
   buildGroups();
-  chapterOf = new Array(rows.length).fill(null);
-  INDEX.forEach((b, bi) => b.secs.forEach((x, si) => x[1].forEach((r) => { if (!chapterOf[r]) chapterOf[r] = { b: bi, s: si, name: x[0] }; })));
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = decode(saved);
