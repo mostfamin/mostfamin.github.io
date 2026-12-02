@@ -305,11 +305,18 @@ function narrRange(t) {
   while (to > from && /[\s\u200f\u200e]/.test(t[to - 1])) to--;
   return to - from < 8 ? [0, t.length] : [from, to];
 }
-function narrCard(i, n) {
-  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i), r = narrRange(rows[rep][0]);
+const shortBook = (n) => n.replace(/^صحيح /, '');
+function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
+function narrCard(c, n) {
+  const rep = c.r, on = c.x.some((r) => gRead(r)), r = narrRange(rows[rep][0]);
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, r[0], r[1]) +
-    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p>' + lbBtn(rep) +
-    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div>';
+    '</p><div class="foot2"><p class="book">' + esc(c.label) + '</p><div class="acts">' + lbBtn(rep) +
+    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></div>';
+}
+function gSetMany(list) {
+  const on = !list.some((r) => gRead(r));
+  list.forEach((i) => { const g = gOf[i], rs = g >= 0 ? GRP[g].rows : [i]; rs.forEach((r) => { if (on) bits[r >> 3] |= 1 << (r & 7); else bits[r >> 3] &= ~(1 << (r & 7)); }); });
+  return on;
 }
 async function openNarr() {
   const v = $('browseView');
@@ -318,35 +325,58 @@ async function openNarr() {
     try { NARR = JSON.parse(new TextDecoder().decode(await getFile('narr.json', isJson))); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
     const seen = new Set(); NG = [];
     NARR.g.forEach(([ch, rs]) => {
-      const cards = [];
-      rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); cards.push(GRP[g].rep); });
-      if (cards.length) { cards.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b); NG.push([ch, cards]); }
+      const reps = [];
+      rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); reps.push(GRP[g].rep); });
+      if (!reps.length) return;
+      reps.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b);
+      // cards whose displayed matn (opening trimmed) is word-for-word identical collapse into one card
+      const by = new Map(), cards = [];
+      reps.forEach((r) => {
+        const rg = narrRange(rows[r][0]), k = mnorm(rows[r][0].slice(rg[0], rg[1])) || ('#' + r);
+        if (by.has(k)) by.get(k).x.push(r); else { const c = { r: r, x: [r] }; by.set(k, c); cards.push(c); }
+      });
+      cards.forEach((c) => {
+        const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => BOOK_NAMES.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
+        c.label = bookLabel(BOOK_NAMES.filter((n) => have.has(n)).map(shortBook));
+      });
+      NG.push([ch, cards]);
     });
   }
   if (bk === 99) renderNarr();
 }
+const digits = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
 function renderNarr() {
   const v = $('browseView'), np = Math.ceil(NG.length / NPAGE);
-  let h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2><p class="muted">' + ar(NG.length) + ' حديث بكل رواياته · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>', last = -2;
+  let h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2><p class="muted">' + ar(NG.length) + ' حديث بكل رواياته</p>', last = -2;
   NG.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
     if (ch !== last) { h += '<h3 class="nch">' + esc(ch >= 0 ? 'كتاب ' + NARR.chaps[ch] : 'أحاديث أخرى') + '</h3>'; last = ch; }
-    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((r, j) => narrCard(r, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
+    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((c, j) => narrCard(c, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
   });
-  h += '<div class="pager">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
+  h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
+    '<label class="pj"><span class="muted">صفحة</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="رقم الصفحة، اكتب الرقم واضغط Enter" value="' + (npg + 1) + '"><span class="muted">من ' + ar(np) + '</span></label>' +
     (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">التالي ›</button>' : '<span></span>') + '</div>';
   v.innerHTML = h; decorNotes(v);
 }
+$('browseView').addEventListener('keydown', (e) => {
+  if (e.target.id !== 'pgIn' || e.key !== 'Enter') return;
+  e.preventDefault();
+  const np = Math.ceil(NG.length / NPAGE), n = parseInt(digits(e.target.value), 10);
+  if (!(n >= 1)) { e.target.value = npg + 1; return; }
+  npg = Math.min(n, np) - 1; renderNarr(); window.scrollTo(0, 0);
+});
+$('browseView').addEventListener('focusin', (e) => { if (e.target.id === 'pgIn') e.target.select(); });
 $('tabS').addEventListener('click', () => setMode('s'));
 $('tabB').addEventListener('click', () => setMode('b'));
 $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
 $('browseView').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
+  if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb') || t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.classList.contains('rd')) {
-    const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
+    const on = t.dataset.x ? gSetMany(t.dataset.x.split(',').map(Number)) : gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
   }
+  if (t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) npg = 0; }
   else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
   else {
@@ -393,8 +423,8 @@ function gToggle(i) {
 function cardHTML(i, num, extra) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
   return '<article class="card' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + num + '. </span>' + renderRow(rep) +
-    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p>' + (extra || '') + lbBtn(rep) +
-    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>';
+    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
+    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
 function remapAll() {
   let changed = false;
@@ -430,6 +460,7 @@ function loadLists() {
     l.items = out;
   });
   const rcL = remapAll();
+  favList();
   if (changed || rcL) saveLists();
 }
 function saveLists() {
@@ -439,7 +470,11 @@ function saveLists() {
 const findList = (id) => LISTS.find((l) => l.id === id);
 const inList = (l, i) => l.items.some((it) => it[0] === i);
 const visItems = (l) => l.items.filter((it) => !HID.has(it[0]));
-const inAny = (i) => LISTS.some((l) => inList(l, i));
+const FAVN = 'المفضلة';
+const isFav = (l) => l.name === FAVN;
+const favList = () => { let l = LISTS.find(isFav); if (!l) { l = { id: 'fav', name: FAVN, items: [] }; LISTS.unshift(l); } return l; };
+const inFav = (i) => { const l = LISTS.find(isFav), r = repOf(i); return !!l && l.items.some((it) => repOf(it[0]) === r); };
+const inAny = (i) => LISTS.some((l) => !isFav(l) && inList(l, i));
 const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
 // ---- خواطري: personal note per hadith (localStorage, [rowIndex, fingerprint, text]) ----
@@ -543,7 +578,7 @@ $('rpSend').addEventListener('click', async () => {
   if ($('rpBot').value) { $('rpOv').hidden = true; return; }
   const i = rpI; if (!rows[i]) return;
   const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now() };
-  $('rpSend').disabled = true; $('rpMsg').textContent = 'بيتبعت…';
+  $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
   try { await rpPost(r); $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
   catch (er) {
     if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'مفيش اتصال دلوقتي. البلاغ اتحفظ وهيتبعت لوحده أول ما النت يرجع.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
@@ -551,8 +586,49 @@ $('rpSend').addEventListener('click', async () => {
   }
 });
 function lbBtn(i) {
-  return rbBtn(i) + nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
+  return rbBtn(i) + nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>' + actBtns(i);
 }
+const HEART = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.2-9.4C1.7 7.7 3.7 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.3 0 5.3 3.2 4.2 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/></svg>';
+const COPYI = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg>';
+const SHAREI = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></svg>';
+function actBtns(i) {
+  const on = inFav(i);
+  return '<button type="button" class="hb' + (on ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + on + '" aria-label="أضف إلى المفضلة" title="المفضلة">' + HEART + '</button>' +
+    '<button type="button" class="cb" data-i="' + i + '" aria-label="نسخ الحديث" title="نسخ">' + COPYI + '</button>' +
+    '<button type="button" class="sb" data-i="' + i + '" aria-label="مشاركة الحديث" title="مشاركة">' + SHAREI + '</button>';
+}
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast'); if (!t) return; t.textContent = msg; t.hidden = false; t.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove('show'); t.hidden = true; }, 1800);
+}
+function cardText(btn) {
+  const c = btn.closest('.card'); if (!c) return '';
+  const m = c.querySelector('.matn').cloneNode(true); const n = m.querySelector('.num'); if (n) n.remove();
+  const body = m.textContent.replace(/[\u200f\u200e]/g, '').replace(/\s+/g, ' ').trim(), b = c.querySelector('.book');
+  return body + (b ? '\n(' + b.textContent.trim() + ')' : '');
+}
+async function copyText(s) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(s); return true; } } catch (e) {}
+  try { const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+}
+function refreshHearts() { document.querySelectorAll('.hb').forEach((b) => { const on = inFav(+b.dataset.i); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('.hb, .cb, .sb'); if (!b) return;
+  const i = +b.dataset.i;
+  if (b.classList.contains('hb')) {
+    const l = favList(), r = repOf(i);
+    if (inFav(i)) { l.items = l.items.filter((it) => repOf(it[0]) !== r); toast('اتشال من المفضلة'); } else { l.items.push([r, fpr(r)]); toast('اتضاف للمفضلة'); }
+    saveLists(); refreshHearts();
+    if (!$('listsView').hidden) renderLists();
+  } else if (b.classList.contains('cb')) {
+    toast((await copyText(cardText(b))) ? 'اتنسخ الحديث' : 'تعذّر النسخ');
+  } else {
+    const s = cardText(b);
+    if (navigator.share) { try { await navigator.share({ text: s + '\nصحيح الكتب الستة: https://mostfamin.github.io' }); } catch (er) {} }
+    else toast((await copyText(s)) ? 'اتنسخ الحديث للمشاركة' : 'تعذّر النسخ');
+  }
+});
 function refreshLb() {
   document.querySelectorAll('.lb').forEach((b) => b.classList.toggle('on', inAny(+b.dataset.i)));
 }
@@ -622,7 +698,7 @@ function renderLists() {
     const pages = Math.max(1, Math.ceil(items.length / PAGE));
     if (lpg >= pages) lpg = pages - 1;
     h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + 'بطاقة' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
-      '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div><div>' +
+      (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
         return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '">شيل من القائمة</button>'); }).join('')
         : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
@@ -631,7 +707,7 @@ function renderLists() {
   v.innerHTML = h; decorNotes(v);
 }
 $('listsView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb') || t.classList.contains('rb')) return;
+  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb') || t.classList.contains('rb') || t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.classList.contains('rd')) {
     const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); return;
@@ -643,8 +719,8 @@ $('listsView').addEventListener('click', (e) => {
   else if (a === 'lprev') { lpg--; renderLists(); window.scrollTo(0, 0); }
   else if (a === 'lnext') { lpg++; renderLists(); window.scrollTo(0, 0); }
   else if (a === 'mk') { const x = addList($('newName').value); if (x) { saveLists(); lv = x.id; lpg = 0; renderLists(); } }
-  else if (a === 'rename' && l) { const n = (prompt('الاسم الجديد للقائمة:', l.name) || '').trim().replace(/\s+/g, ' '); if (n && !LISTS.some((x) => x !== l && x.name === n)) { l.name = n.slice(0, 60); saveLists(); renderLists(); } }
-  else if (a === 'delist' && l) { if (confirm('تحذف قائمة «' + l.name + '»؟ الأحاديث نفسها هتفضل في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
+  else if (a === 'rename' && l && !isFav(l)) { const n = (prompt('الاسم الجديد للقائمة:', l.name) || '').trim().replace(/\s+/g, ' '); if (n && !LISTS.some((x) => x !== l && x.name === n)) { l.name = n.slice(0, 60); saveLists(); renderLists(); } }
+  else if (a === 'delist' && l && !isFav(l)) { if (confirm('تحذف قائمة «' + l.name + '»؟ الأحاديث نفسها هتفضل في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
   else if (a === 'lrestore') {
     const txt = $('lrestore').value.trim();
     try {
