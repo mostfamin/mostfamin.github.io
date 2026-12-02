@@ -36,14 +36,15 @@ function renderMatn(matn, book, allowParen) {
 }
 
 let WEAK = {};
-function renderRow(i) {
-  const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [];
+function renderRow(i, from, to) {
+  const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [], ranged = from !== undefined;
   const q = [];
-  if ((t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
-  if (!w.length && !q.length) return renderMatn(t, b);
-  const cuts = new Set([0, t.length]);
+  if (!ranged && (t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
+  if (!ranged && !w.length && !q.length) return renderMatn(t, b);
+  const lo = ranged ? from : 0, hi = ranged ? to : t.length;
+  const cuts = new Set([lo, hi]);
   w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); q.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
-  const c = Array.from(cuts).sort((x, y) => x - y);
+  const c = Array.from(cuts).filter((x) => x >= lo && x <= hi).sort((x, y) => x - y);
   let out = '';
   for (let k = 0; k < c.length - 1; k++) {
     const x = c[k], y = c[k + 1];
@@ -229,12 +230,13 @@ function renderResults() {
 const SVG2 = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
 function renderBrowse() {
   const v = $('browseView'); let h = '';
+  if (bk === 99) { openNarr(); return; }
   if (bk < 0) {
     h = '<ul class="blist">' + INDEX.map((b, i) => {
       const u = new Set(); b.secs.forEach((x) => x[1].forEach((r) => { if (gOf[r] >= 0) u.add(gOf[r]); }));
       let rd = 0; u.forEach((g) => { if (gRead(GRP[g].rep)) rd++; });
       return '<li><button type="button" class="bitem" data-bk="' + i + '"><span class="bname">' + BOOK_NAMES[i] + '</span><span class="bsub">' + ar(b.secs.length) + ' كتابًا (بابًا رئيسيًا) · قرأت ' + ar(rd) + ' من ' + ar(u.size) + '</span></button></li>';
-    }).join('') + '</ul>';
+    }).join('') + '<li><button type="button" class="bitem" data-bk="99"><span class="bname">صحيح الكتب الستة</span><span class="bsub">كل الأحاديث بكل رواياتها من الكتب الستة</span></button></li></ul>';
   } else if (sc < 0) {
     h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">' + BOOK_NAMES[bk] + '</h2><ol class="slist">' +
       INDEX[bk].secs.map((x, j) => { const u = new Set(); x[1].forEach((r) => { if (gOf[r] >= 0) u.add(gOf[r]); }); let rd = 0; u.forEach((g) => { if (gRead(GRP[g].rep)) rd++; });
@@ -250,29 +252,70 @@ function renderBrowse() {
   v.innerHTML = h; decorNotes(v);
 }
 function setMode(m) {
-  $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l'; $('narrView').hidden = m !== 'n';
-  $('searchView').hidden = m === 'b' || m === 't' || m === 'l' || m === 'n';
-  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l'); $('tabN').classList.toggle('on', m === 'n');
-  $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l' && m !== 'n');
+  $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l';
+  $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
+  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l');
+  $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l');
   if (m === 'b') renderBrowse();
   if (m === 't') renderProgress();
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
-  if (m === 'n') openNarr();
 }
-// ---- الروايات: whole library grouped by narration (groups prebuilt in narr.json), ordered by Sahih Muslim chapters ----
+// ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
 let NARR = null, NG = [], npg = 0;
 const NPAGE = 50;
+const NFILL = new Set('ان انه انها قال قالت يقول يقولون سمعت سمع و ثم فقال لنا'.split(' '));
+const NSAL = new Set('صلي الله عليه وسلم'.split(' '));
+// display-only trim of the opening "عن فلان قال / سمعت فلانا يقول / قال رسول الله ﷺ" so the matn starts directly. Returns [from, to].
+function narrRange(t) {
+  const toks = []; const re = /\S+/g; let m;
+  while ((m = re.exec(t)) && toks.length < 24) toks.push([m.index, m[0], norm(m[0])]);
+  const n = toks.length, hasQ = (x) => x[1].indexOf('"') >= 0, empty = (x) => !x[2] && !hasQ(x);
+  const verb = (x) => x[2] === 'قال' || x[2] === 'يقول' || x[2] === 'قالت';
+  function tail(p) { // p at رسول|النبي
+    let last = -1;
+    if (toks[p] && toks[p][2] === 'رسول' && toks[p + 1] && toks[p + 1][2] === 'الله') p += 2; else if (toks[p] && toks[p][2] === 'النبي') p += 1; else return null;
+    for (let k = 0; k < 12 && p < n; k++) {
+      const x = toks[p];
+      if (hasQ(x)) return [p, true];
+      if (empty(x) || NSAL.has(x[2])) { p++; continue; }
+      if (verb(x)) { last = p; p++; continue; }
+      if (NFILL.has(x[2])) { p++; continue; }
+      break;
+    }
+    return last >= 0 && !(toks[last + 1] && /^ل/.test(toks[last + 1][2])) ? [last + 1, false] : null;
+  }
+  function start(p) { // skip fillers / one name segment, find رسول|النبي
+    for (let k = 0; k < 9 && p < n; k++) {
+      const x = toks[p];
+      if (x[2] === 'رسول' || x[2] === 'النبي') return tail(p);
+      if (empty(x) || NFILL.has(x[2]) || x[2] === 'عن' || verb(x)) { p++; continue; }
+      return null;
+    }
+    return null;
+  }
+  let res = toks[1] && toks[0][2] === 'انه' && toks[1][2] === 'رسول' ? null : start(0);
+  if (!res) return [0, t.length];
+  let from, p = res[0];
+  if (res[1]) { const x = toks[p]; from = x[0] + x[1].lastIndexOf('"') + 1; }
+  else from = p < n ? toks[p][0] : t.length;
+  let to = t.length;
+  const quotes = (t.match(/"/g) || []).length;
+  if (res[1] && quotes === 2) { const cq = t.lastIndexOf('"'); if (/^[\s\u200f\u200e.،:ـ]*$/.test(t.slice(cq + 1))) to = cq; }
+  while (from < to && /[\s\u200f\u200e:ـ]/.test(t[from])) from++;
+  while (to > from && /[\s\u200f\u200e]/.test(t[to - 1])) to--;
+  return to - from < 8 ? [0, t.length] : [from, to];
+}
 function narrCard(i, n) {
-  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(n) + '- </span>' + renderRow(rep) +
+  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i), r = narrRange(rows[rep][0]);
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, r[0], r[1]) +
     '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p>' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div>';
 }
 async function openNarr() {
-  const v = $('narrView');
+  const v = $('browseView');
   if (!NARR) {
-    v.innerHTML = '<p class="muted">بيجهّز الروايات…</p>';
-    try { NARR = JSON.parse(new TextDecoder().decode(await getFile('narr.json', isJson))); } catch (e) { v.innerHTML = '<p class="muted">تعذر تحميل الروايات.</p>'; return; }
+    v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
+    try { NARR = JSON.parse(new TextDecoder().decode(await getFile('narr.json', isJson))); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
     const seen = new Set(); NG = [];
     NARR.g.forEach(([ch, rs]) => {
       const cards = [];
@@ -280,34 +323,23 @@ async function openNarr() {
       if (cards.length) { cards.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b); NG.push([ch, cards]); }
     });
   }
-  renderNarr();
+  if (bk === 99) renderNarr();
 }
 function renderNarr() {
-  const v = $('narrView'), np = Math.ceil(NG.length / NPAGE);
-  let h = '<p class="muted">' + ar(NG.length) + ' حديث بكل رواياته، مرتبة على أبواب صحيح مسلم · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>', last = -2;
+  const v = $('browseView'), np = Math.ceil(NG.length / NPAGE);
+  let h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2><p class="muted">' + ar(NG.length) + ' حديث بكل رواياته · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>', last = -2;
   NG.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
-    if (ch !== last) { h += '<h3 class="nch">' + esc(ch >= 0 ? 'كتاب ' + NARR.chaps[ch] + ' (ترتيب صحيح مسلم)' : 'أحاديث ليس لها موضع في ترتيب مسلم') + '</h3>'; last = ch; }
-    h += '<article class="ngrp">' + (cards.length > 1 ? '<p class="ngh">قال النبي ﷺ:</p>' : '') + cards.map((r, j) => narrCard(r, j + 1)).join('') + '</article>';
+    if (ch !== last) { h += '<h3 class="nch">' + esc(ch >= 0 ? 'كتاب ' + NARR.chaps[ch] : 'أحاديث أخرى') + '</h3>'; last = ch; }
+    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((r, j) => narrCard(r, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
   });
   h += '<div class="pager">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
     (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">التالي ›</button>' : '<span></span>') + '</div>';
   v.innerHTML = h; decorNotes(v);
 }
-$('narrView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t) return;
-  if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
-  if (t.classList.contains('rd')) {
-    const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
-    t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
-  }
-  if (t.dataset.act === 'nprev') npg--; else if (t.dataset.act === 'nnext') npg++; else return;
-  renderNarr(); window.scrollTo(0, 0);
-});
 $('tabS').addEventListener('click', () => setMode('s'));
 $('tabB').addEventListener('click', () => setMode('b'));
 $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
-$('tabN').addEventListener('click', () => setMode('n'));
 $('browseView').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb')) return;
@@ -315,11 +347,12 @@ $('browseView').addEventListener('click', (e) => {
     const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
   }
-  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; }
+  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) npg = 0; }
   else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
   else {
     const a = t.dataset.act;
-    if (a === 'books') bk = -1; else if (a === 'secs') sc = -1;
+    if (a === 'nprev') npg--; else if (a === 'nnext') npg++;
+    else if (a === 'books') bk = -1; else if (a === 'secs') sc = -1;
     else if (a === 'prev') pg--; else if (a === 'next') pg++;
     else if (a === 'prevsec') { sc--; pg = 0; } else if (a === 'nextsec') { sc++; pg = 0; }
   }
