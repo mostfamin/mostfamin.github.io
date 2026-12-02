@@ -443,7 +443,7 @@ function remapAll() {
   return changed;
 }
 // rows whose opening text was edited: old fingerprint -> row index (keeps lists/notes attached)
-const FALIAS = { 'قال النبي صلي الله عليه وسلم حدثني عبد ا': 3007 };
+const FALIAS = { 'قال النبي صلي الله عليه وسلم حدثني عبد ا': 3007, 'عن النبي صلي الله عليه وسلم وعن حسين الم': 9, 'عن النبي صلي الله عليه وسلم ح وحدثنا ادم': 11 };
 function loadLists() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) {}
