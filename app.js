@@ -261,6 +261,8 @@ $('browseView').addEventListener('click', (e) => {
 const LKEY = 'sahih.lists.v1';
 let LISTS = [], lv = '', lpg = 0, curI = -1;
 const fpr = (i) => idx[i].slice(0, 40);
+// rows whose opening text was edited: old fingerprint -> row index (keeps lists/notes attached)
+const FALIAS = { 'قال النبي صلي الله عليه وسلم حدثني عبد ا': 3007 };
 function loadLists() {
   let o = null;
   try { o = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) {}
@@ -272,7 +274,7 @@ function loadLists() {
       const i = it[0], f = it[1];
       if (idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
       if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
-      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else changed = true;
+      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else if (FALIAS[f] !== undefined && idx[FALIAS[f]] !== undefined) { out.push([FALIAS[f], fpr(FALIAS[f])]); changed = true; } else changed = true;
     });
     l.items = out;
   });
@@ -302,6 +304,7 @@ function loadNotes() {
     changed = true;
     if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
     if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
+    else if (FALIAS[f] !== undefined && idx[FALIAS[f]] !== undefined) NOTES.push([FALIAS[f], fpr(FALIAS[f]), n[2]]);
   });
   if (changed) saveNotes();
 }
