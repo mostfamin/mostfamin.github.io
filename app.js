@@ -305,6 +305,7 @@ function narrRange(t) {
   while (to > from && /[\s\u200f\u200e]/.test(t[to - 1])) to--;
   return to - from < 8 ? [0, t.length] : [from, to];
 }
+const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
 const shortBook = (n) => n.replace(/^صحيح /, '');
 function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
 function narrCard(c, n) {
@@ -338,6 +339,7 @@ async function openNarr() {
       cards.forEach((c) => {
         const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => BOOK_NAMES.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
         c.label = bookLabel(BOOK_NAMES.filter((n) => have.has(n)).map(shortBook));
+        if (LABEL_OVR[c.r]) c.label = LABEL_OVR[c.r];
       });
       NG.push([ch, cards]);
     });
