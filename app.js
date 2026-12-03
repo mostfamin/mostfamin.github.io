@@ -814,7 +814,11 @@ loadData().then(init).catch((er) => {
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
 });
 rpFlush();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((r) => { r.update().catch(() => {}); }).catch(() => {});
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
 (function(){var b=document.getElementById('toTop');if(!b)return;
