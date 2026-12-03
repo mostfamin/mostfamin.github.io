@@ -702,7 +702,7 @@ function renderLists() {
     h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + 'بطاقة' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
       (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
-        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '">شيل من القائمة</button>'); }).join('')
+        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '">أزل من القائمة</button>'); }).join('')
         : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
