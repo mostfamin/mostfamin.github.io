@@ -786,7 +786,7 @@ $('restoreBtn').addEventListener('click', () => {
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 loadData().then(init).catch((er) => {
-  $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ومتتأثرش. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
+  $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
 });
 rpFlush();
