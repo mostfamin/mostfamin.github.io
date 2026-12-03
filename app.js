@@ -535,7 +535,7 @@ document.addEventListener('click', (e) => {
 $('nOv').addEventListener('click', (e) => {
   if (e.target === $('nOv') || e.target.id === 'nClose') { closeNote(); return; }
   if (e.target.id === 'nSave') { if (setNote(curN, $('nTxt').value)) { refreshNb(); closeNote(); } return; }
-  if (e.target.id === 'nDel') { if (confirm('تحذف الخاطرة؟')) { setNote(curN, ''); refreshNb(); closeNote(); } }
+  if (e.target.id === 'nDel') { if (confirm('هل تريد حذف الخاطرة؟')) { setNote(curN, ''); refreshNb(); closeNote(); } }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv').hidden) closeNote(); });
 
@@ -620,7 +620,7 @@ document.addEventListener('click', async (e) => {
   const i = +b.dataset.i;
   if (b.classList.contains('hb')) {
     const l = favList(), r = repOf(i);
-    if (inFav(i)) { l.items = l.items.filter((it) => repOf(it[0]) !== r); toast('اتشال من المفضلة'); } else { l.items.push([r, fpr(r)]); toast('اتضاف للمفضلة'); }
+    if (inFav(i)) { l.items = l.items.filter((it) => repOf(it[0]) !== r); toast('أُزيل من المفضلة'); } else { l.items.push([r, fpr(r)]); toast('أُضيف إلى المفضلة'); }
     saveLists(); refreshHearts();
     if (!$('listsView').hidden) renderLists();
   } else if (b.classList.contains('cb')) {
@@ -645,7 +645,7 @@ function renderSheet() {
   const sh = $('lsBody');
   sh.innerHTML = (LISTS.length ? '<ul class="lsul">' + LISTS.map((l) =>
     '<li><label class="lsrow"><input type="checkbox" data-l="' + l.id + '"' + (inList(l, curI) ? ' checked' : '') + '><span class="lsn">' + esc(l.name) + '</span><span class="lsc">' + ar(visItems(l).length) + '</span></label></li>').join('') + '</ul>'
-    : '<p class="muted">لا توجد قوائم بعد. اكتب اسم قائمة جديدة تحت، مثلًا «الجنة».</p>') +
+    : '<p class="muted">لا توجد قوائم بعد. اكتب اسم قائمة جديدة أدناه، مثلًا «الجنة».</p>') +
     '<div class="lsnew"><input id="lsName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" id="lsAdd" class="chip on">إنشاء وإضافة</button></div>';
 }
 function openSheet(i) { curI = i; renderSheet(); $('lsOv').hidden = false; }
@@ -684,15 +684,15 @@ function renderLists() {
     if (lpg >= pages) lpg = pages - 1;
     h = '<button type="button" class="back" data-act="lback">› قوائمي</button><h2 class="bh">خواطري</h2><p class="muted">' + ar(ns.length) + ' خاطرة' + (ns.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p><div>' +
       (ns.length ? ns.slice(lpg * PAGE, (lpg + 1) * PAGE).map((n, k) => cardHTML(n[0], ar(lpg * PAGE + k + 1))).join('')
-        : '<p class="note">لا توجد خواطر بعد. اضغط أيقونة الخاطرة (💬) تحت أي حديث واكتب خاطرتك.</p>') + '</div>' +
+        : '<p class="note">لا توجد خواطر بعد. اضغط أيقونة الخاطرة (💬) أسفل أي حديث واكتب خاطرتك.</p>') + '</div>' +
       (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   } else if (!l) {
     lv = '';
     h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => !HID.has(n[0])).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
       '<li><button type="button" class="bitem" data-open="' + x.id + '"><span class="bname">' + esc(x.name) + '</span><span class="bsub">' + ar(visItems(x).length) + ' حديثًا</span></button></li>').join('') + '</ul>'
-      : '<p class="note">لا توجد قوائم بعد. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم اللي تحبه، زي «الجنة».</p>') +
+      : '<p class="note">لا توجد قوائم بعد. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم الذي تحب، مثل «الجنة».</p>') +
       '<div class="lsnew"><input id="newName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" class="chip on" data-act="mk">إنشاء</button></div>' +
-      '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. لو اتمسحت بيانات التطبيق الصقه هنا ورجّع قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
+      '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. إذا مُسحت بيانات التطبيق فالصقه هنا لاستعادة قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
       '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1: أو HL2:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
   } else {
     const seenI = new Set(), items = [];
@@ -703,7 +703,7 @@ function renderLists() {
       (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
         return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '">أزل من القائمة</button>'); }).join('')
-        : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
+        : '<p class="note">القائمة فارغة. افتح أي حديث واضغط زر القائمة لإضافته هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
   v.innerHTML = h; decorNotes(v);
@@ -722,7 +722,7 @@ $('listsView').addEventListener('click', (e) => {
   else if (a === 'lnext') { lpg++; renderLists(); window.scrollTo(0, 0); }
   else if (a === 'mk') { const x = addList($('newName').value); if (x) { saveLists(); lv = x.id; lpg = 0; renderLists(); } }
   else if (a === 'rename' && l && !isFav(l)) { const n = (prompt('الاسم الجديد للقائمة:', l.name) || '').trim().replace(/\s+/g, ' '); if (n && !LISTS.some((x) => x !== l && x.name === n)) { l.name = n.slice(0, 60); saveLists(); renderLists(); } }
-  else if (a === 'delist' && l && !isFav(l)) { if (confirm('تحذف قائمة «' + l.name + '»؟ الأحاديث نفسها هتفضل في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
+  else if (a === 'delist' && l && !isFav(l)) { if (confirm('هل تريد حذف قائمة «' + l.name + '»؟ ستبقى الأحاديث نفسها في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
   else if (a === 'lrestore') {
     const txt = $('lrestore').value.trim();
     try {
@@ -786,7 +786,7 @@ $('restoreBtn').addEventListener('click', () => {
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 loadData().then(init).catch((er) => {
-  $('fact').innerHTML = 'المتصفح مش قادر يحمّل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ومتتأثرش. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
+  $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ومتتأثرش. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
 });
 rpFlush();
