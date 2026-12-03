@@ -212,7 +212,7 @@ function search() {
     if (sortMode === 'sim') results = simOrder(results);
   }
   $('hint').hidden = !!phrase;
-  $('count').textContent = !phrase ? '' : results.length === 0 ? 'مفيش نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (sel.size ? ' في ' + Array.from(sel).join(' و') : '');
+  $('count').textContent = !phrase ? '' : results.length === 0 ? 'لا يوجد نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (sel.size ? ' في ' + Array.from(sel).join(' و') : '');
   renderResults();
 }
 function renderResults() {
