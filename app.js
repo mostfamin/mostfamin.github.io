@@ -218,7 +218,7 @@ function search() {
 function renderResults() {
   const SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
   let hh = '';
-  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1)); });
+  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1), '', true); });
   $('list').innerHTML = hh;
   const np = Math.ceil(results.length / LIMIT);
   decorNotes($('list'));
@@ -422,9 +422,10 @@ function gToggle(i) {
   rs.forEach((r) => { if (on) bits[r >> 3] |= 1 << (r & 7); else bits[r >> 3] &= ~(1 << (r & 7)); });
   return on;
 }
-function cardHTML(i, num, extra) {
+const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r="0.6" fill="currentColor"/></svg>';
+function cardHTML(i, num, extra, loc) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + num + '. </span>' + renderRow(rep) +
+  return '<article class="card' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + num + '. </span>' + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -772,7 +773,30 @@ $('q').addEventListener('input', search);
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
 $('exact').addEventListener('change', search);
 $('sort').addEventListener('change', () => { sortMode = $('sort').value; spg = 0; search(); });
+// locate a hadith inside الفهرس: [book, section, position in that section's card list]
+function locateIdx(rep) {
+  const g = gOf[rep], want = g >= 0 ? g : -2, order = [], bi = BOOK_NAMES.findIndex((n) => rows[rep][1].includes(n));
+  if (bi >= 0) order.push(bi);
+  INDEX.forEach((b, k) => { if (k !== bi) order.push(k); });
+  for (let pass = 0; pass < 2; pass++) for (const b of order) {
+    const secs = INDEX[b] && INDEX[b].secs; if (!secs) continue;
+    for (let j = 0; j < secs.length; j++) {
+      if (pass === 0 && secs[j][1].indexOf(rep) < 0) continue;
+      const seen = new Set(); let p = 0;
+      for (const i of secs[j][1]) { const q = gOf[i]; if (q < 0 || seen.has(q)) continue; seen.add(q); if (q === want) return [b, j, p]; p++; }
+    }
+  }
+  return null;
+}
 $('list').addEventListener('click', (e) => {
+  const jb = e.target.closest('.jb');
+  if (jb) {
+    const rep = +jb.dataset.jump, loc = rows[rep] ? locateIdx(rep) : null; if (!loc) return;
+    setMode('b'); bk = loc[0]; sc = loc[1]; pg = Math.floor(loc[2] / PAGE); renderBrowse();
+    const r = $('browseView').querySelector('.rd[data-i="' + GRP[gOf[rep]].rep + '"]'), card = r && r.closest('.card');
+    if (card) { card.classList.add('jmp'); card.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, 0);
+    return;
+  }
   const b = e.target.closest('.rd'); if (!b) return;
   const on = gToggle(+b.dataset.i);
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
