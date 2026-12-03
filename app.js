@@ -583,7 +583,7 @@ $('rpSend').addEventListener('click', async () => {
   $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
   try { await rpPost(r); $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
   catch (er) {
-    if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'مفيش اتصال دلوقتي. البلاغ اتحفظ وهيتبعت لوحده أول ما النت يرجع.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
+    if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'لا يوجد اتصال بالإنترنت الآن. تم حفظ البلاغ وسيُرسَل تلقائيًا عند عودة الاتصال.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
     else { $('rpMsg').textContent = 'تعذّر الإرسال (' + (er && er.message || er) + '). جرّب تاني.'; $('rpSend').disabled = false; }
   }
 });
@@ -645,7 +645,7 @@ function renderSheet() {
   const sh = $('lsBody');
   sh.innerHTML = (LISTS.length ? '<ul class="lsul">' + LISTS.map((l) =>
     '<li><label class="lsrow"><input type="checkbox" data-l="' + l.id + '"' + (inList(l, curI) ? ' checked' : '') + '><span class="lsn">' + esc(l.name) + '</span><span class="lsc">' + ar(visItems(l).length) + '</span></label></li>').join('') + '</ul>'
-    : '<p class="muted">لسه مفيش قوائم. اكتب اسم قائمة جديدة تحت، مثلًا «الجنة».</p>') +
+    : '<p class="muted">لا توجد قوائم بعد. اكتب اسم قائمة جديدة تحت، مثلًا «الجنة».</p>') +
     '<div class="lsnew"><input id="lsName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" id="lsAdd" class="chip on">إنشاء وإضافة</button></div>';
 }
 function openSheet(i) { curI = i; renderSheet(); $('lsOv').hidden = false; }
@@ -684,13 +684,13 @@ function renderLists() {
     if (lpg >= pages) lpg = pages - 1;
     h = '<button type="button" class="back" data-act="lback">› قوائمي</button><h2 class="bh">خواطري</h2><p class="muted">' + ar(ns.length) + ' خاطرة' + (ns.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p><div>' +
       (ns.length ? ns.slice(lpg * PAGE, (lpg + 1) * PAGE).map((n, k) => cardHTML(n[0], ar(lpg * PAGE + k + 1))).join('')
-        : '<p class="note">مفيش خواطر لسه. اضغط أيقونة الخاطرة (💬) تحت أي حديث واكتب خاطرتك.</p>') + '</div>' +
+        : '<p class="note">لا توجد خواطر بعد. اضغط أيقونة الخاطرة (💬) تحت أي حديث واكتب خاطرتك.</p>') + '</div>' +
       (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   } else if (!l) {
     lv = '';
     h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => !HID.has(n[0])).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
       '<li><button type="button" class="bitem" data-open="' + x.id + '"><span class="bname">' + esc(x.name) + '</span><span class="bsub">' + ar(visItems(x).length) + ' حديثًا</span></button></li>').join('') + '</ul>'
-      : '<p class="note">مفيش قوائم لسه. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم اللي تحبه، زي «الجنة».</p>') +
+      : '<p class="note">لا توجد قوائم بعد. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم اللي تحبه، زي «الجنة».</p>') +
       '<div class="lsnew"><input id="newName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" class="chip on" data-act="mk">إنشاء</button></div>' +
       '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. لو اتمسحت بيانات التطبيق الصقه هنا ورجّع قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
       '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1: أو HL2:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
