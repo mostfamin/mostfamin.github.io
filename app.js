@@ -859,11 +859,11 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
   });
   $('shareBtn').addEventListener('click', function () {
     var url = 'https://mostfamin.github.io/';
-    var data = { title: 'صحيح الكتب الستة', text: 'صحيح الكتب الستة: بحث وفهرس وتتبّع قراءة', url: url };
+    var text = 'تطبيق (صحيح الكتب الستة) كل أحاديث النبي ﷺ من صحيح البخاري وصحيح مسلم وصحيح أبي داود وصحيح الترمذي وصحيح النسائي وصحيح ابن ماجه', data = { text: text, url: url }, full = text + '\n' + url;
     if (navigator.share) { navigator.share(data).catch(function () {}); return; }
-    var done = function () { $('shareMsg').textContent = 'اتنسخ الرابط'; setTimeout(function () { $('shareMsg').textContent = ''; }, 2500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { window.prompt('انسخ الرابط:', url); });
-    else window.prompt('انسخ الرابط:', url);
+    var done = function () { $('shareMsg').textContent = 'تم نسخ النص والرابط'; setTimeout(function () { $('shareMsg').textContent = ''; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(full).then(done).catch(function () { window.prompt('انسخ النص:', full); });
+    else window.prompt('انسخ النص:', full);
   });
 })();
 
