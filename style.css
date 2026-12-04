@@ -207,3 +207,6 @@ html.dark .nt{background:#2f2713;border-color:#5a4a1f;color:var(--ink)}
 .jb{display:inline-grid;place-items:center;width:30px;height:30px;margin:-6px 2px -6px 0;padding:0;border:0;background:transparent;cursor:pointer;vertical-align:middle;color:var(--ink4)}
 .jb svg{stroke:currentColor;stroke-width:1.8;display:block}
 .card.jmp{outline:2px solid var(--teal);outline-offset:6px;border-radius:8px}
+
+mark.hl{background:rgba(230,200,80,.30);color:inherit;border-radius:3px;padding:0;text-decoration:none;font-weight:inherit}
+html.dark mark.hl{background:rgba(230,200,90,.22)}

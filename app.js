@@ -9,6 +9,7 @@ function norm(s) {
   return s.replace(DIAC, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
     .replace(/[^\u0621-\u064A0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+const snorm = (s) => norm(s).replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A');
 const HAR = '[\\u0610-\\u061A\\u064B-\\u0655\\u0670]*';
 const SAL = '\\u0635' + HAR + '\\u0644' + HAR + '[\\u0649\\u064A]' + HAR + '\\s+\\u0627' + HAR + '\\u0644' + HAR + '\\u0644' + HAR + '\\u0647' + HAR +
   '\\s+\\u0639' + HAR + '\\u0644' + HAR + '\\u064A' + HAR + '\\u0647' + HAR + '\\s+\\u0648' + HAR + '\\u0633' + HAR + '\\u0644' + HAR + '\\u0645' + HAR;
@@ -57,7 +58,7 @@ function renderRow(i, from, to) {
 }
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
-let rows = [], idx = [], tok = [], bits = null, nbytes = 0, HID = new Set();
+let rows = [], idx = [], tok = [], sidx = [], stok = [], bits = null, nbytes = 0, HID = new Set();
 let GRP = [], gOf = [];
 let sel = new Set(), persisted = false;
 const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
@@ -192,18 +193,54 @@ function simOrder(res) {
   }
   return out;
 }
+// soft highlight of the searched word in the results list: DOM text nodes are split into <mark> pieces (never innerHTML), ranges map back to the original characters incl. diacritics
+const HDIAC = /[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u0640]/;
+function hlApply(root, phrase, exact) {
+  if (!phrase) return;
+  root.querySelectorAll('.matn').forEach((p) => {
+    const nodes = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    let n, T = '';
+    while ((n = w.nextNode())) { if (n.parentNode.closest('.num,.jb')) continue; nodes.push([n, T.length]); T += n.data; }
+    let N = '', st = [], en = [];
+    for (let k = 0; k < T.length; k++) {
+      const ch = T[k];
+      if (HDIAC.test(ch)) { if (en.length) en[en.length - 1] = k + 1; continue; }
+      let c = ch.replace(/[\u0623\u0625\u0622]/, '\u0627').replace('\u0649', '\u064A').replace('\u0629', '\u0647').replace('\u0624', '\u0648').replace('\u0626', '\u064A');
+      if (!/[\u0621-\u064A0-9]/.test(c)) { if (!N || N[N.length - 1] === ' ') continue; c = ' '; }
+      N += c; st.push(k); en.push(k + 1);
+    }
+    const rs = []; let f = 0;
+    while ((f = N.indexOf(phrase, f)) !== -1) {
+      const e = f + phrase.length;
+      if (!exact || ((f === 0 || N[f - 1] === ' ') && (e === N.length || N[e] === ' '))) { rs.push([st[f], en[e - 1]]); f = e; } else f++;
+    }
+    if (!rs.length) return;
+    nodes.forEach(([nd, off]) => {
+      const len = nd.data.length, segs = [];
+      rs.forEach(([a, b]) => { const x = Math.max(a, off), y = Math.min(b, off + len); if (x < y) segs.push([x - off, y - off]); });
+      if (!segs.length) return;
+      const fr = document.createDocumentFragment(); let pos = 0;
+      segs.forEach(([x, y]) => {
+        if (x > pos) fr.appendChild(document.createTextNode(nd.data.slice(pos, x)));
+        const m = document.createElement('mark'); m.className = 'hl'; m.textContent = nd.data.slice(x, y); fr.appendChild(m); pos = y;
+      });
+      if (pos < len) fr.appendChild(document.createTextNode(nd.data.slice(pos)));
+      nd.parentNode.replaceChild(fr, nd);
+    });
+  });
+}
 let results = [];
 let sortMode = 'def';
 function search() {
-  const words = norm($('q').value).split(' ').filter(Boolean);
+  const words = snorm($('q').value).split(' ').filter(Boolean);
   const phrase = words.join(' '), exact = $('exact').checked, multi = words.length > 1;
   results = []; spg = 0;
   if (phrase) {
     for (let i = 0; i < idx.length; i++) {
       if (HID.has(i)) continue;
       if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
-      const t = idx[i];
-      const ok = !multi ? (exact ? tok[i].has(phrase) : t.indexOf(phrase) !== -1)
+      const t = sidx[i];
+      const ok = !multi ? (exact ? stok[i].has(phrase) : t.indexOf(phrase) !== -1)
         : exact ? (' ' + t + ' ').indexOf(' ' + phrase + ' ') !== -1 : t.indexOf(phrase) !== -1;
       if (ok) results.push(i);
     }
@@ -222,6 +259,7 @@ function renderResults() {
   $('list').innerHTML = hh;
   const np = Math.ceil(results.length / LIMIT);
   decorNotes($('list'));
+  hlApply($('list'), snorm($('q').value), $('exact').checked);
   $('more').textContent = np > 1 ? 'الصفحة ' + ar(spg + 1) + ' من ' + ar(np) + ' · ' + ar(results.length) + ' نتيجة' : '';
   $('spager').innerHTML = np > 1 ? (spg > 0 ? '<button type="button" class="chip" data-act="sprev">‹ السابق</button>' : '<span></span>') +
     (spg < np - 1 ? '<button type="button" class="chip on" data-act="snext">التالي ›</button>' : '<span></span>') : '';
@@ -747,6 +785,7 @@ $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.t
 function init(data) {
   rows = data; nbytes = Math.ceil(rows.length / 8);
   idx = rows.map((r) => norm(r[0])); tok = idx.map((t) => new Set(t.split(' ')));
+  sidx = idx.map((t) => t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')); stok = sidx.map((t) => new Set(t.split(' ')));
   buildGroups();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
