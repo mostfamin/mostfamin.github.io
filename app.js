@@ -628,8 +628,9 @@ document.addEventListener('click', async (e) => {
     toast((await copyText(cardText(b))) ? 'اتنسخ الحديث' : 'تعذّر النسخ');
   } else {
     const s = cardText(b);
-    if (navigator.share) { try { await navigator.share({ text: s + '\nصحيح الكتب الستة: https://mostfamin.github.io' }); } catch (er) {} }
-    else toast((await copyText(s)) ? 'اتنسخ الحديث للمشاركة' : 'تعذّر النسخ');
+    const full = s + '\nمن تطبيق صحيح الكتب الستة\nhttps://mostfamin.github.io/';
+    if (navigator.share) { try { await navigator.share({ text: full }); } catch (er) {} }
+    else toast((await copyText(full)) ? 'اتنسخ الحديث للمشاركة' : 'تعذّر النسخ');
   }
 });
 function refreshLb() {
