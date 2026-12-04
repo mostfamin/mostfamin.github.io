@@ -274,7 +274,7 @@ function renderBrowse() {
       const u = new Set(); b.secs.forEach((x) => x[1].forEach((r) => { if (gOf[r] >= 0) u.add(gOf[r]); }));
       let rd = 0; u.forEach((g) => { if (gRead(GRP[g].rep)) rd++; });
       return '<li><button type="button" class="bitem" data-bk="' + i + '"><span class="bname">' + BOOK_NAMES[i] + '</span><span class="bsub">' + ar(b.secs.length) + ' كتابًا (بابًا رئيسيًا) · قرأت ' + ar(rd) + ' من ' + ar(u.size) + '</span></button></li>';
-    }).join('') + '<li><button type="button" class="bitem" data-bk="99"><span class="bname">صحيح الكتب الستة</span><span class="bsub">كل الأحاديث بكل رواياتها من الكتب الستة</span></button></li></ul>';
+    }).join('') + '<li><button type="button" class="bitem bl" data-bk="99"><img class="lgi" src="logo.webp" alt="" width="56" height="62" loading="lazy" decoding="async"><span class="bt"><span class="bname">صحيح الكتب الستة</span><span class="bsub">كل الأحاديث بكل رواياتها من الكتب الستة</span></span></button></li></ul>';
   } else if (sc < 0) {
     h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">' + BOOK_NAMES[bk] + '</h2><ol class="slist">' +
       INDEX[bk].secs.map((x, j) => { const u = new Set(); x[1].forEach((r) => { if (gOf[r] >= 0) u.add(gOf[r]); }); let rd = 0; u.forEach((g) => { if (gRead(GRP[g].rep)) rd++; });

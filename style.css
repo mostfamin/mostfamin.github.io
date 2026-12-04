@@ -210,3 +210,11 @@ html.dark .nt{background:#2f2713;border-color:#5a4a1f;color:var(--ink)}
 
 mark.hl{background:rgba(230,200,80,.30);color:inherit;border-radius:3px;padding:0;text-decoration:none;font-weight:inherit}
 html.dark mark.hl{background:rgba(230,200,90,.22)}
+
+.lga{display:block;margin:0 auto 6px;width:104px;height:auto}
+.bitem.bl{flex-direction:row;align-items:center;gap:12px}
+.bt{display:flex;flex-direction:column;gap:2px;text-align:start}
+.lgi{width:56px;height:auto;flex:none}
+#progress{position:relative}
+#progress::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:url(logo.webp) center 200px/min(66vw,260px) no-repeat;opacity:.055}
+html.dark #progress::after{opacity:.07}
