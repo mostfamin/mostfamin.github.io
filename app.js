@@ -6,8 +6,19 @@ let spg = 0;
 const KEY = 'sahih.read.v1';
 const DIAC = /[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u0640]/g;
 function norm(s) {
-  return s.replace(DIAC, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
-    .replace(/[^\u0621-\u064A0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  return nz(s, false);
+}
+// single-pass normaliser: mode false = norm (ة→ه), true = mnorm (ة kept). Same output as the old regex chains.
+function nz(s, keepTa) {
+  let o = '', sp = true;
+  for (let i = 0, n = s.length; i < n; i++) {
+    let c = s.charCodeAt(i);
+    if ((c >= 0x610 && c <= 0x61A) || (c >= 0x64B && c <= 0x655) || c === 0x670 || (c >= 0x6D6 && c <= 0x6ED) || c === 0x640) continue;
+    if (c === 0x623 || c === 0x625 || c === 0x622) c = 0x627; else if (c === 0x649) c = 0x64A; else if (c === 0x629 && !keepTa) c = 0x647;
+    if ((c >= 0x621 && c <= 0x64A) || (c >= 0x30 && c <= 0x39)) { o += String.fromCharCode(c); sp = false; }
+    else if (!sp) { o += ' '; sp = true; }
+  }
+  return sp && o.length ? o.slice(0, -1) : o;
 }
 const snorm = (s) => norm(s).replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A');
 const HAR = '[\\u0610-\\u061A\\u064B-\\u0655\\u0670]*';
@@ -58,7 +69,7 @@ function renderRow(i, from, to) {
 }
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
-let rows = [], idx = [], tok = [], sidx = [], stok = [], bits = null, nbytes = 0, HID = new Set();
+let rows = [], idx = [], sidx = [], bits = null, nbytes = 0, HID = new Set();
 let GRP = [], gOf = [];
 let sel = new Set(), persisted = false;
 const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
@@ -87,7 +98,8 @@ function save() {
 }
 
 // ---- data loading: network (with retries + mirrors), then a private IndexedDB copy ----
-function idbOpen() { return new Promise((res, rej) => { const r = indexedDB.open('sahih-data', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+let _db = null;
+function idbOpen() { return _db || (_db = new Promise((res, rej) => { const r = indexedDB.open('sahih-data', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => { _db = null; rej(r.error); }; })); }
 async function idbGet(k) { try { const d = await idbOpen(); return await new Promise((res) => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
 async function idbPut(k, v) { try { const d = await idbOpen(); await new Promise((res) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch (e) {} }
 async function tryFetch(url, ms, opts) {
@@ -96,24 +108,30 @@ async function tryFetch(url, ms, opts) {
   finally { clearTimeout(t); }
 }
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
-const isGz = (b) => b.byteLength > 1000000 && new Uint8Array(b)[0] === 0x1f && new Uint8Array(b)[1] === 0x8b;
-const isJson = (b) => { try { JSON.parse(new TextDecoder().decode(b)); return true; } catch (e) { return false; } };
-async function getFile(name, ok) {
-  const have = await idbGet(name), ms = have ? 20000 : 90000;
+const isGz = (b) => { if (b.byteLength <= 1000000) throw new Error('bad file'); const u = new Uint8Array(b); if (u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
+const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
+function fsum(b) { const u = new Uint8Array(b); let h = 2166136261 ^ u.length; for (let i = 0; i < u.length; i += 7) h = Math.imul(h ^ u[i], 16777619); return String(h >>> 0); }
+// conv(buffer) validates and converts (throws when the file is bad). Network first; the IndexedDB copy is only read when the network fails, and only rewritten when the bytes changed.
+async function getFile(name, conv) {
   const plan = [[name, {}, true], [name, { cache: 'reload' }, true], [MIRRORS[0] + name, {}, false], [MIRRORS[1] + name, {}, false]];
-  let err = null;
+  let err = null, ms = 20000;
+  if (!(await idbGet(name + ':h'))) ms = 90000;
   for (const [u, o, own] of plan) {
-    try { const b = await tryFetch(u, ms, o); if (!ok(b)) throw new Error('bad file'); if (own) idbPut(name, b); return b; }
-    catch (e) { err = e; }
+    try {
+      const b = await tryFetch(u, ms, o), v = conv(b);
+      if (own) { const h = fsum(b); idbGet(name + ':h').then((old) => { if (old !== h) idbPut(name, b).then(() => idbPut(name + ':h', h)); }); }
+      return v;
+    } catch (e) { err = e; }
   }
-  if (have && ok(have)) return have;
+  const have = await idbGet(name);
+  if (have) { try { return conv(have); } catch (e) {} }
   throw err || new Error('load failed');
 }
 async function loadData() {
-  try { INDEX = JSON.parse(new TextDecoder().decode(await getFile('index.json', isJson))).map((x) => x); } catch (e) {}
-  try { WEAK = JSON.parse(new TextDecoder().decode(await getFile('weak.json', isJson))); } catch (e) {}
-  try { HID = new Set(JSON.parse(new TextDecoder().decode(await getFile('hidden.json', isJson)))); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
-  const buf = await getFile('data.gz', isGz);
+  const [ix, wk, hd, buf] = await Promise.all([
+    getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('hidden.json', asJson).catch(() => null), getFile('data.gz', isGz)]);
+  if (ix) INDEX = ix; if (wk) WEAK = wk;
+  if (hd) { HID = new Set(hd); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); }
   const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(s).text());
 }
@@ -157,7 +175,7 @@ function renderCharts(s) {
       pie += v === sumRd ? '<circle cx="80" cy="80" r="70" fill="' + COLORS[b] + '"/>' : '<path d="' + arc(80, 80, 70, a0, a1) + '" fill="' + COLORS[b] + '" stroke="#fff" stroke-width="1.5"/>'; a0 = a1; });
   } else pie = '<circle cx="80" cy="80" r="70" fill="#e6dfda"/>';
   const legend = BOOK_NAMES.map((n, b) => '<li><i style="background:' + COLORS[b] + '"></i>' + n + ' <b>' + ar(sumRd ? Math.round(1000 * s.rd[b] / sumRd) / 10 : 0) + '٪</b></li>').join('');
-  const piech = '<div class="chart"><h4>توزيع قراءتك على الكتب</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="توزيع القراءة">' + pie + '</svg><ul class="legend">' + legend + '</ul></div>';
+  const piech = '<div class="chart"><h4>توزيع قراءتك على الكتب</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="توزيع القراءة">' + pie + '</svg><div class="lrow"><ul class="legend">' + legend + '</ul><img class="lgc" src="logo.webp" alt="" width="104" height="116" loading="lazy" decoding="async"></div></div>';
   // 4. horizontal progress per book
   const hb = BOOK_NAMES.map((n, b) => { const p = s.tot[b] ? 100 * s.rd[b] / s.tot[b] : 0;
     return '<div class="hrow"><span class="hn">' + n + '</span><span class="htrack"><span style="width:' + p + '%;background:' + COLORS[b] + '"></span></span><span class="hp">' + ar(Math.round(p * 10) / 10) + '٪</span></div>'; }).join('');
@@ -231,17 +249,21 @@ function hlApply(root, phrase, exact) {
 }
 let results = [];
 let sortMode = 'def';
+function hasW(t, p) { // p as whole word(s) inside t (both single-spaced)
+  const L = p.length;
+  for (let k = t.indexOf(p); k !== -1; k = t.indexOf(p, k + 1)) if ((k === 0 || t.charCodeAt(k - 1) === 32) && (k + L === t.length || t.charCodeAt(k + L) === 32)) return true;
+  return false;
+}
 function search() {
   const words = snorm($('q').value).split(' ').filter(Boolean);
-  const phrase = words.join(' '), exact = $('exact').checked, multi = words.length > 1;
+  const phrase = words.join(' '), exact = $('exact').checked;
   results = []; spg = 0;
   if (phrase) {
     for (let i = 0; i < idx.length; i++) {
       if (HID.has(i)) continue;
       if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
       const t = sidx[i];
-      const ok = !multi ? (exact ? stok[i].has(phrase) : t.indexOf(phrase) !== -1)
-        : exact ? (' ' + t + ' ').indexOf(' ' + phrase + ' ') !== -1 : t.indexOf(phrase) !== -1;
+      const ok = exact ? hasW(t, phrase) : t.indexOf(phrase) !== -1;
       if (ok) results.push(i);
     }
     const seenG = new Set();
@@ -361,7 +383,7 @@ async function openNarr() {
   const v = $('browseView');
   if (!NARR) {
     v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
-    try { NARR = JSON.parse(new TextDecoder().decode(await getFile('narr.json', isJson))); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
+    try { NARR = await getFile('narr.json', asJson); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
     const seen = new Set(); NG = [];
     NARR.g.forEach(([ch, rs]) => {
       const reps = [];
@@ -434,10 +456,7 @@ const LKEY = 'sahih.lists.v1';
 let LISTS = [], lv = '', lpg = 0, curI = -1;
 const fpr = (i) => idx[i].slice(0, 40);
 // ---- merged cards: exact-wording duplicates (same normalized letters, ة kept distinct) collapse into one card ----
-function mnorm(s) {
-  return s.replace(DIAC, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
-    .replace(/[^ء-ي0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-}
+function mnorm(s) { return nz(s, true); }
 function buildGroups() {
   GRP = []; gOf = new Array(rows.length).fill(-1);
   const gm = new Map();
@@ -784,8 +803,8 @@ $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.t
 
 function init(data) {
   rows = data; nbytes = Math.ceil(rows.length / 8);
-  idx = rows.map((r) => norm(r[0])); tok = idx.map((t) => new Set(t.split(' ')));
-  sidx = idx.map((t) => t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')); stok = sidx.map((t) => new Set(t.split(' ')));
+  idx = rows.map((r) => norm(r[0]));
+  sidx = idx.map((t) => (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')));
   buildGroups();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}

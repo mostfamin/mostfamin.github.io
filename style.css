@@ -219,3 +219,6 @@ html.dark mark.hl{background:rgba(230,200,90,.22)}
 #progress{position:relative}
 #progress::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:url(logo.webp) center 200px/min(66vw,260px) no-repeat;opacity:.055}
 html.dark #progress::after{opacity:.07}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.lrow .legend{margin:0;flex:none}
+.lgc{width:96px;height:auto;flex:none;opacity:1}
