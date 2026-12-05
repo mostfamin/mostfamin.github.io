@@ -233,3 +233,16 @@ html.dark .nbtn:active{background:rgba(87,184,164,.20)}
 .card.dragging{background:var(--raised);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.22);outline:2px solid var(--teal);outline-offset:-2px}
 .card.dragging>.dg{color:var(--teal)}
 .lhint{margin:0 0 8px;font-size:12px;line-height:1.7}
+
+/* تثبيت التطبيق */
+.inst{margin:10px 0 2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--raised)}
+.insth{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.instit{font-size:15px;color:var(--ink)}
+.instx{width:36px;height:36px;border:0;background:transparent;color:var(--ink2);font:inherit;font-size:15px;cursor:pointer;border-radius:10px;line-height:1}
+.instx:active{background:rgba(128,128,128,.16)}
+.instp{margin:4px 0 10px;font-size:13px;color:var(--ink2);line-height:1.8}
+.instgo{min-height:42px}
+.instl{margin:10px 0 0;padding-inline-start:22px;font-size:14px;line-height:1.95;color:var(--ink)}
+.instl li{margin:6px 0}
+.instn{margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.8}
+.isti{vertical-align:-3px;color:var(--teal);margin:0 2px}

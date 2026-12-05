@@ -31,6 +31,52 @@ const ar = (n) => n.toLocaleString('ar-EG');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+// ---- تثبيت التطبيق: بطاقة صغيرة تظهر مرة واحدة، وخطوات حسب نوع الجهاز ----
+const IKEY = 'sahih.inst.v1';
+let INST = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INST = e; });
+window.addEventListener('appinstalled', () => { instDone(); });
+const instStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+function instHide() { const el = $('inst'); if (el) el.hidden = true; }
+function instDone() { try { localStorage.setItem(IKEY, '1'); } catch (e) {} instHide(); }
+const IIC = {
+  dots: '<svg class="isti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><g fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></g></svg>',
+  share: '<svg class="isti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M8.5 6.5L12 3l3.5 3.5"/><path d="M6 12H4.5A1.5 1.5 0 0 0 3 13.5v6A1.5 1.5 0 0 0 4.5 21h15a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 19.5 12H18"/></svg>',
+  plus: '<svg class="isti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  dl: '<svg class="isti" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10.5l4 4 4-4"/><path d="M4 20h16"/></svg>'
+};
+function instPlat() {
+  const ua = navigator.userAgent;
+  return {
+    ios: /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1),
+    android: /Android/.test(ua),
+    safari: /Safari/.test(ua) && !/Chrome|CriOS|Edg|EdgiOS|OPR|Firefox|FxiOS|SamsungBrowser/.test(ua)
+  };
+}
+function iosSteps() {
+  return '<ol class="instl"><li>اضغط زر المشاركة ' + IIC.share + ' في شريط سفاري.</li><li>اختر ' + IIC.plus + ' «إضافة إلى الشاشة الرئيسية».</li><li>اضغط «إضافة».</li></ol>';
+}
+function instSteps() {
+  const p = instPlat();
+  if (p.ios) return (p.safari ? '' : '<p class="instn">التثبيت على آيفون من سفاري وحده. افتح الموقع في سفاري ثم:</p>') + iosSteps();
+  if (p.android) return '<ol class="instl"><li>اضغط قائمة النقاط الثلاث ' + IIC.dots + ' في أعلى المتصفح.</li><li>اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</li><li>اضغط «تثبيت».</li></ol>';
+  return '<ol class="instl"><li>اضغط أيقونة التثبيت ' + IIC.dl + ' في شريط العنوان، أو قائمة ' + IIC.dots + ' ثم «تثبيت».</li><li>اضغط «تثبيت» في النافذة التي تظهر.</li></ol>';
+}
+function instForce() {
+  const el = $('inst'); if (!el) return;
+  el.hidden = false;
+  $('instSteps').innerHTML = instSteps();
+  $('instSteps').hidden = false;
+  $('instGo').hidden = true;
+}
+function instShow() {
+  if (instStandalone()) { instHide(); return; }
+  let off = '';
+  try { off = localStorage.getItem(IKEY) || ''; } catch (e) {}
+  if (off === '1') { instHide(); return; }
+  const el = $('inst'); if (el) el.hidden = false;
+}
+
 function renderMatn(matn, book, allowParen) {
   const re = allowParen === false ? TOKEN_NOPAREN : TOKEN;
   const parts = matn.split(re), marks = matn.match(re) || [];
@@ -1021,6 +1067,25 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
   function show(v) { ov.hidden = !v; }
   $('aboutBtn').addEventListener('click', function () { show(true); });
   $('aboutClose').addEventListener('click', function () { show(false); });
+  $('aboutInst').addEventListener('click', function () { show(false); instForce(); $('inst').scrollIntoView({ block: 'center' }); });
   ov.addEventListener('click', function (e) { if (e.target === ov) show(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') show(false); });
+})();
+
+// تثبيت التطبيق: الزر يشغّل التثبيت لو المتصفح بيدعمه، وإلا يوري الخطوات. والإغلاق يمنع ظهورها تاني.
+(function () {
+  $('instX').addEventListener('click', instDone);
+  $('instGo').addEventListener('click', async function () {
+    if (INST) {
+      try {
+        INST.prompt();
+        var r = await INST.userChoice;
+        if (r && r.outcome === 'accepted') instDone();
+      } catch (e) {}
+      INST = null;
+      return;
+    }
+    instForce();
+  });
+  instShow();
 })();
