@@ -21,6 +21,7 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .card { padding: 14px 0; border-top: 1px solid var(--line); }
 .card.read { background: rgba(46,139,87,.07); }
 .matn { margin: 0 0 8px; font-size: 18px; line-height: 2.05; text-align: right; }
+.card.hv .matn{font-weight:700}
 .num { color: var(--teal); font-weight: 700; }
 .foot2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .book { margin: 0; font-size: 13px; font-weight: 700; color: var(--bk); }

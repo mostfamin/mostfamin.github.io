@@ -505,9 +505,10 @@ function buildGroups() {
   GRP.forEach((g) => {
     g.rows.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b);
     g.rep = g.rows[0];
-    g.books = g.rows.length === 1 ? rows[g.rep][1] : BOOK_NAMES.filter((n) => g.rows.some((r) => rows[r][1].includes(n))).join('، ');
+    g.books = BOOK_NAMES.filter((n) => g.rows.some((r) => rows[r][1].includes(n))).join('، ');
   });
 }
+const HEAVY = new Set([20916]); // rows whose matn is drawn heavier (per user request)
 const repOf = (i) => (gOf[i] >= 0 ? GRP[gOf[i]].rep : i);
 const gRead = (i) => { const g = gOf[i]; return g >= 0 ? GRP[g].rows.some((r) => isBit(r)) : isBit(i); };
 function gToggle(i) {
@@ -519,7 +520,7 @@ const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
 function cardHTML(i, num, extra, loc, mv) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + (HEAVY.has(rep) ? ' hv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
