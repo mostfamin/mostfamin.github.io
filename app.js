@@ -505,7 +505,7 @@ function buildGroups() {
   GRP.forEach((g) => {
     g.rows.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b);
     g.rep = g.rows[0];
-    g.books = BOOK_NAMES.filter((n) => g.rows.some((r) => rows[r][1].includes(n))).join('، ');
+    g.books = g.rows.length === 1 ? rows[g.rep][1] : BOOK_NAMES.filter((n) => g.rows.some((r) => rows[r][1].includes(n))).join('، ');
   });
 }
 const repOf = (i) => (gOf[i] >= 0 ? GRP[gOf[i]].rep : i);
