@@ -97,11 +97,9 @@ function save() {
   catch (e) { $('psave').textContent = 'تعذّر الحفظ على الجهاز: ' + e.message; }
 }
 
-// ---- data loading: network (with retries + mirrors), then a private IndexedDB copy ----
-let _db = null;
-function idbOpen() { return _db || (_db = new Promise((res, rej) => { const r = indexedDB.open('sahih-data', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => { _db = null; rej(r.error); }; })); }
-async function idbGet(k) { try { const d = await idbOpen(); return await new Promise((res) => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); } catch (e) { return null; } }
-async function idbPut(k, v) { try { const d = await idbOpen(); await new Promise((res) => { const t = d.transaction('f', 'readwrite'); t.objectStore('f').put(v, k); t.oncomplete = res; t.onerror = res; t.onabort = res; }); } catch (e) {} }
+// ---- data loading: network (with retries + mirrors) ----
+// the old private IndexedDB copy was removed (the service worker cache already serves the files offline); drop any leftover database once
+try { indexedDB.deleteDatabase('sahih-data'); } catch (e) {}
 async function tryFetch(url, ms, opts) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { const r = await fetch(url, Object.assign({ signal: c.signal }, opts || {})); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.arrayBuffer(); }
@@ -110,21 +108,13 @@ async function tryFetch(url, ms, opts) {
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
 const isGz = (b) => { if (b.byteLength <= 1000000) throw new Error('bad file'); const u = new Uint8Array(b); if (u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
 const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
-function fsum(b) { const u = new Uint8Array(b); let h = 2166136261 ^ u.length; for (let i = 0; i < u.length; i += 7) h = Math.imul(h ^ u[i], 16777619); return String(h >>> 0); }
-// conv(buffer) validates and converts (throws when the file is bad). Network first; the IndexedDB copy is only read when the network fails, and only rewritten when the bytes changed.
+// conv(buffer) validates and converts (throws when the file is bad). Network first (the service worker answers from its cache when offline), then the mirrors.
 async function getFile(name, conv) {
-  const plan = [[name, {}, true], [name, { cache: 'reload' }, true], [MIRRORS[0] + name, {}, false], [MIRRORS[1] + name, {}, false]];
-  let err = null, ms = 20000;
-  if (!(await idbGet(name + ':h'))) ms = 90000;
-  for (const [u, o, own] of plan) {
-    try {
-      const b = await tryFetch(u, ms, o), v = conv(b);
-      if (own) { const h = fsum(b); idbGet(name + ':h').then((old) => { if (old !== h) idbPut(name, b).then(() => idbPut(name + ':h', h)); }); }
-      return v;
-    } catch (e) { err = e; }
+  const plan = [[name, {}], [name, { cache: 'reload' }], [MIRRORS[0] + name, {}], [MIRRORS[1] + name, {}]];
+  let err = null;
+  for (const [u, o] of plan) {
+    try { return conv(await tryFetch(u, 45000, o)); } catch (e) { err = e; }
   }
-  const have = await idbGet(name);
-  if (have) { try { return conv(have); } catch (e) {} }
   throw err || new Error('load failed');
 }
 async function loadData() {
