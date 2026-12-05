@@ -356,14 +356,12 @@ function narrRange(t) {
   return to - from < 8 ? [0, t.length] : [from, to];
 }
 const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
-const BOOK_KEYS = ['البخاري','مسلم','أبي داود','الترمذي','النسائي','ابن ماجه'];
-function bookIdx(label) { const t = label || ''; let best = 0, at = -1; BOOK_KEYS.forEach((k, i) => { const p = t.indexOf(k); if (p >= 0 && (at < 0 || p < at)) { at = p; best = i; } }); return best; }
 const shortBook = (n) => n.replace(/^صحيح /, '');
 function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
 function narrCard(c, n) {
   const rep = c.r, on = c.x.some((r) => gRead(r)), r = narrRange(rows[rep][0]);
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, r[0], r[1]) +
-    '</p><div class="foot2"><p class="book b' + bookIdx(c.label) + '">' + esc(c.label) + '</p><div class="acts">' + lbBtn(rep) +
+    '</p><div class="foot2"><p class="book">' + esc(c.label) + '</p><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></div>';
 }
 function gSetMany(list) {
@@ -475,7 +473,7 @@ const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 function cardHTML(i, num, extra, loc) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
   return '<article class="card' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + num + '. </span>' + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
-    '</p><div class="foot2"><p class="book b' + bookIdx(g ? g.books : rows[i][1]) + '">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
+    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
 function remapAll() {
