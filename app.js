@@ -470,9 +470,10 @@ function gToggle(i) {
   return on;
 }
 const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r="0.6" fill="currentColor"/></svg>';
-function cardHTML(i, num, extra, loc) {
+const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
+function cardHTML(i, num, extra, loc, mv) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + '"><p class="matn"><span class="num">' + num + '. </span>' + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -526,6 +527,89 @@ const favList = () => { let l = LISTS.find(isFav); if (!l) { l = { id: 'fav', na
 const inFav = (i) => { const l = LISTS.find(isFav), r = repOf(i); return !!l && l.items.some((it) => repOf(it[0]) === r); };
 const inAny = (i) => LISTS.some((l) => !isFav(l) && inList(l, i));
 const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- ترتيب القوائم يدويًا: سحب من المقبض، أو كتابة رقم الموضع، مع تراجع ----
+let undoOrd = null, drg = null;
+function visOrder(l) {
+  const seen = new Set(), out = [];
+  visItems(l).forEach((it) => { const r = repOf(it[0]); if (!seen.has(r)) { seen.add(r); out.push([r, it[1]]); } });
+  return out;
+}
+function setVisOrder(l, order) {
+  const keep = new Set(order.map((it) => it[0]));
+  l.items = order.concat(l.items.filter((it) => !keep.has(repOf(it[0]))));
+}
+const snapOrder = (l) => ({ id: l.id, items: l.items.map((it) => [it[0], it[1]]), lpg: lpg });
+const ARD = '٠١٢٣٤٥٦٧٨٩', ARD2 = '۰۱۲۳۴۵۶۷۸۹';
+function numOf(s) {
+  const d = String(s || '').replace(/[٠-٩]/g, (c) => String(ARD.indexOf(c))).replace(/[۰-۹]/g, (c) => String(ARD2.indexOf(c))).replace(/[^0-9]/g, '');
+  return d ? parseInt(d, 10) : NaN;
+}
+function moveTo(pos, target) {
+  const l = findList(lv); if (!l) return;
+  const order = visOrder(l), n = order.length;
+  if (n < 2) return;
+  if (!(target >= 1 && target <= n)) { toast('الرقم لازم يكون من ١ إلى ' + ar(n)); return; }
+  if (target === pos) { toast('هو أصلًا في الموضع ده'); return; }
+  undoOrd = snapOrder(l);
+  order.splice(target - 1, 0, order.splice(pos - 1, 1)[0]);
+  setVisOrder(l, order); saveLists();
+  lpg = Math.floor((target - 1) / PAGE);
+  renderLists(); window.scrollTo(0, 0);
+  toast('بقى رقم ' + ar(target) + ' في القائمة');
+}
+function mvPrompt(btn) {
+  const card = btn.closest('.card'), wrap = card && card.parentElement;
+  const k = wrap ? Array.prototype.indexOf.call(wrap.children, card) : -1;
+  if (k < 0) return;
+  const l = findList(lv); if (!l) return;
+  const pos = lpg * PAGE + k + 1, n = visOrder(l).length;
+  const ans = prompt('اكتب رقم الموضع الجديد للحديث (من ١ إلى ' + ar(n) + '):', ar(pos));
+  if (ans === null) return;
+  const t = numOf(ans);
+  if (!(t >= 1)) { toast('اكتب رقمًا صحيحًا'); return; }
+  moveTo(pos, Math.min(t, n));
+}
+$('listsView').addEventListener('pointerdown', (e) => {
+  const h = e.target.closest('[data-drag]'); if (!h) return;
+  const card = h.closest('.card'); if (!card || !findList(lv)) return;
+  e.preventDefault();
+  try { h.setPointerCapture(e.pointerId); } catch (er) {}
+  drg = { card: card, id: e.pointerId, y0: e.clientY, moved: false };
+  card.classList.add('dragging');
+});
+$('listsView').addEventListener('pointermove', (e) => {
+  if (!drg || e.pointerId !== drg.id) return;
+  if (!drg.moved && Math.abs(e.clientY - drg.y0) < 8) return;
+  drg.moved = true; e.preventDefault();
+  const wrap = drg.card.parentElement; if (!wrap) return;
+  const kids = Array.prototype.filter.call(wrap.children, (c) => c.classList.contains('card'));
+  let ref = null;
+  kids.forEach((c) => { if (c === drg.card) return; const r = c.getBoundingClientRect(); if (e.clientY > r.top + r.height / 2) ref = c; });
+  if (ref) { if (drg.card.previousElementSibling !== ref) wrap.insertBefore(drg.card, ref.nextElementSibling); }
+  else if (wrap.firstElementChild !== drg.card) wrap.insertBefore(drg.card, wrap.firstElementChild);
+});
+function endDrag(e) {
+  if (!drg || (e && e.pointerId !== undefined && e.pointerId !== drg.id)) return;
+  const d = drg; drg = null;
+  d.card.classList.remove('dragging');
+  if (!d.moved) return;
+  const wrap = d.card.parentElement, l = findList(lv); if (!l || !wrap) return;
+  const seen = new Set(), order = [];
+  wrap.querySelectorAll('article.card').forEach((c) => { const rd = c.querySelector('.rd'); const r = rd ? +rd.dataset.i : -1; if (r >= 0 && !seen.has(r)) { seen.add(r); order.push(r); } });
+  const full = visOrder(l), start = lpg * PAGE;
+  const page = full.slice(start, start + PAGE);
+  const byRep = new Map(page.map((it) => [it[0], it]));
+  const nw = order.map((r) => byRep.get(r)).filter(Boolean);
+  page.forEach((it) => { if (!nw.some((x) => x[0] === it[0])) nw.push(it); });
+  if (nw.map((x) => x[0]).join(',') === page.map((x) => x[0]).join(',')) return;
+  undoOrd = snapOrder(l);
+  setVisOrder(l, full.slice(0, start).concat(nw, full.slice(start + PAGE)));
+  saveLists(); renderLists();
+  toast('اتحفظ الترتيب');
+}
+$('listsView').addEventListener('pointerup', endDrag);
+$('listsView').addEventListener('pointercancel', endDrag);
 
 // ---- خواطري: personal note per hadith (localStorage, [rowIndex, fingerprint, text]) ----
 const NKEY = 'sahih.notes.v1';
@@ -748,10 +832,13 @@ function renderLists() {
     visItems(l).forEach((it) => { const r = repOf(it[0]); if (!seenI.has(r)) { seenI.add(r); items.push([r, it[1]]); } });
     const pages = Math.max(1, Math.ceil(items.length / PAGE));
     if (lpg >= pages) lpg = pages - 1;
+    const und = undoOrd && undoOrd.id === l.id;
     h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + 'بطاقة' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
-      (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') + '<div>' +
+      (items.length > 1 ? '<p class="muted lhint">ترتيب يدوي: اسحب الحديث من المقبض ⠿ أو اضغط رقمه واكتب موضعه الجديد.</p>' : '') +
+      (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') +
+      (und ? '<div class="lacts"><button type="button" class="chip on" data-act="undo">↩ تراجع عن الترتيب</button></div>' : '') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
-        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>'); }).join('')
+        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true); }).join('')
         : '<p class="note">القائمة فارغة. افتح أي حديث واضغط زر القائمة لإضافته هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
@@ -763,6 +850,7 @@ $('listsView').addEventListener('click', (e) => {
     const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); return;
   }
+  if (t.dataset.mv) { mvPrompt(t); return; }
   if (t.dataset.open) { lv = t.dataset.open; lpg = 0; renderLists(); window.scrollTo(0, 0); return; }
   if (t.dataset.rm) { const l = findList(lv); if (l) { l.items = l.items.filter((it) => repOf(it[0]) !== +t.dataset.rm); saveLists(); renderLists(); } return; }
   const a = t.dataset.act, l = findList(lv);
@@ -772,6 +860,7 @@ $('listsView').addEventListener('click', (e) => {
   else if (a === 'mk') { const x = addList($('newName').value); if (x) { saveLists(); lv = x.id; lpg = 0; renderLists(); } }
   else if (a === 'rename' && l && !isFav(l)) { const n = (prompt('الاسم الجديد للقائمة:', l.name) || '').trim().replace(/\s+/g, ' '); if (n && !LISTS.some((x) => x !== l && x.name === n)) { l.name = n.slice(0, 60); saveLists(); renderLists(); } }
   else if (a === 'delist' && l && !isFav(l)) { if (confirm('هل تريد حذف قائمة «' + l.name + '»؟ ستبقى الأحاديث نفسها في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
+  else if (a === 'undo' && l && undoOrd && undoOrd.id === l.id) { l.items = undoOrd.items.map((it) => [it[0], it[1]]); lpg = undoOrd.lpg || 0; undoOrd = null; saveLists(); renderLists(); toast('رجع الترتيب زي ما كان'); }
   else if (a === 'lrestore') {
     const txt = $('lrestore').value.trim();
     try {

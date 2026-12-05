@@ -222,3 +222,14 @@ html.dark #progress::after{opacity:.07}
 .lrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
 .lrow .legend{margin:0;flex:none}
 .lgc{width:96px;height:auto;flex:none;opacity:1}
+/* ترتيب القوائم يدويًا */
+.nbtn{border:0;background:transparent;font:inherit;color:var(--teal);font-weight:700;padding:0 3px;margin:0;cursor:pointer;border-radius:6px;min-height:32px;min-width:30px;vertical-align:baseline}
+.nbtn:active{background:rgba(47,127,115,.14)}
+html.dark .nbtn:active{background:rgba(87,184,164,.20)}
+.card.mv{position:relative;padding-inline-start:36px}
+.card.mv>.dg{position:absolute;inset-inline-start:-6px;top:6px;width:38px;height:46px;border:0;background:transparent;color:var(--ink4);display:grid;place-items:center;padding:0;cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent;border-radius:10px}
+.card.mv>.dg svg{fill:currentColor;stroke:none}
+.card.mv>.dg:active{cursor:grabbing;color:var(--teal);background:rgba(47,127,115,.10)}
+.card.dragging{background:var(--raised);border-radius:10px;box-shadow:0 8px 22px rgba(0,0,0,.22);outline:2px solid var(--teal);outline-offset:-2px}
+.card.dragging>.dg{color:var(--teal)}
+.lhint{margin:0 0 8px;font-size:12px;line-height:1.7}
