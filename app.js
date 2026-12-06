@@ -29,7 +29,7 @@ const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}', 'g');
 const parenIsVerse = (inner, book) => book.includes('الترمذي') || norm(inner) === 'الحمد';
 const ar = (n) => n.toLocaleString('ar-EG');
 const $ = (id) => document.getElementById(id);
-const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 // ---- تثبيت التطبيق: بطاقة صغيرة تظهر مرة واحدة، وخطوات حسب نوع الجهاز ----
 const IKEY = 'sahih.inst.v1';
@@ -153,7 +153,7 @@ async function tryFetch(url, ms, opts) {
   finally { clearTimeout(t); }
 }
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
-const isGz = (b) => { if (b.byteLength <= 1000000) throw new Error('bad file'); const u = new Uint8Array(b); if (u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
+const isGz = (b) => { const u = new Uint8Array(b); if (u.length < 18 || u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
 const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
 // conv(buffer) validates and converts (throws when the file is bad). Network first (the service worker answers from its cache when offline), then the mirrors.
 async function getFile(name, conv) {
@@ -169,6 +169,7 @@ async function loadData() {
     getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('hidden.json', asJson).catch(() => null), getFile('data.gz', isGz)]);
   if (ix) INDEX = ix; if (wk) WEAK = wk;
   if (hd) { HID = new Set(hd); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); }
+  if (typeof DecompressionStream === 'undefined') throw new Error('متصفحك قديم ولا يدعم فك ضغط البيانات. حدّث المتصفح أو افتح التطبيق من سفاري/كروم الحديث.');
   const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(s).text());
 }
@@ -727,6 +728,7 @@ function rbBtn(i) {
 const RP_ENDPOINT = 'https://ntfy.sh/';
 const RP_TOPIC = 'sahih-reports-ZeZe4rA2mFiijGBVUJ8xOfW2';
 const RQKEY = 'sahih.reports.q';
+const RTS = 'sahih.reports.ts';
 let rpI = -1;
 function rpQueue() { try { return JSON.parse(localStorage.getItem(RQKEY) || '[]'); } catch (e) { return []; } }
 function rpSave(q) { try { localStorage.setItem(RQKEY, JSON.stringify(q)); } catch (e) {} }
@@ -760,9 +762,11 @@ $('rpSend').addEventListener('click', async () => {
   const t = $('rpTxt').value.trim(); if (!t) { $('rpMsg').textContent = 'اكتب المشكلة الأول.'; return; }
   if ($('rpBot').value) { $('rpOv').hidden = true; return; }
   const i = rpI; if (!rows[i]) return;
+  let last = 0; try { last = +localStorage.getItem(RTS) || 0; } catch (e) {}
+  if (Date.now() - last < 15000) { $('rpMsg').textContent = 'استنى شوية قبل ما تبعت بلاغ تاني.'; return; }
   const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now() };
   $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
-  try { await rpPost(r); $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
+  try { await rpPost(r); try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {} $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
   catch (er) {
     if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'لا يوجد اتصال بالإنترنت الآن. تم حفظ البلاغ وسيُرسَل تلقائيًا عند عودة الاتصال.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
     else { $('rpMsg').textContent = 'تعذّر الإرسال (' + (er && er.message || er) + '). جرّب تاني.'; $('rpSend').disabled = false; }
@@ -956,7 +960,8 @@ $('spager').addEventListener('click', (e) => {
   const t = e.target.closest('button'); if (!t) return;
   spg += t.dataset.act === 'snext' ? 1 : -1; renderResults(); $('count').scrollIntoView();
 });
-$('q').addEventListener('input', search);
+let qT = 0;
+$('q').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(search, 120); });
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
 $('exact').addEventListener('change', search);
 $('sort').addEventListener('change', () => { sortMode = $('sort').value; spg = 0; search(); });
