@@ -26,7 +26,7 @@ const SAL = '\\u0635' + HAR + '\\u0644' + HAR + '[\\u0649\\u064A]' + HAR + '\\s+
   '\\s+\\u0639' + HAR + '\\u0644' + HAR + '\\u064A' + HAR + '\\u0647' + HAR + '\\s+\\u0648' + HAR + '\\u0633' + HAR + '\\u0644' + HAR + '\\u0645' + HAR;
 const TOKEN = new RegExp(SAL + '|\\{[^{}]*\\}|\\([^()]*\\)', 'g');
 const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}', 'g');
-const parenIsVerse = (inner, book) => book.includes('الترمذي') || norm(inner) === 'الحمد';
+const parenIsVerse = (inner, book) => book.includes('الترمذي') || book.includes('أبي داود') || norm(inner) === 'الحمد';
 const ar = (n) => n.toLocaleString('ar-EG');
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');

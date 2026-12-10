@@ -13,7 +13,8 @@
 
 ## المصدر والترخيص
 
-- بيانات الأحاديث من مشروع [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (رخصة Unlicense).
+- بيانات صحيح أبي داود من «سنن أبي داود» تحقيق محيي الدين عبد الحميد (المكتبة الشاملة)، بترقيم وحكم الألباني، والسند محذوف فتبدأ الأحاديث من المتن.
+- بيانات بقية الكتب من مشروع [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (رخصة Unlicense).
 - خط العنوان Layla Thuluth لمحمد عصام، برخصة SIL Open Font License 1.1.
 - أسماء الكتب بالعربية مترجمة عن الإنجليزية الواردة في المصدر، وهي قابلة للمراجعة.
 
