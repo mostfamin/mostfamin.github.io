@@ -98,6 +98,7 @@ function renderRow(i, from, to) {
   const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [], ranged = from !== undefined;
   const q = [];
   if (!ranged && (t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
+  if (!ranged && t.indexOf('\u00AB') >= 0 && (t.match(/\u00AB/g) || []).length % 2 === 0 && (t.match(/\u00BB/g) || []).length % 2 === 0) { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
   if (!ranged && EMPH[i] === 'paren') { const re2 = /\([^)]*\)/g; let m2; while ((m2 = re2.exec(t))) q.push([m2.index, m2.index + m2[0].length]); }
   if (!ranged && !w.length && !q.length) return renderMatn(t, b);
   const lo = ranged ? from : 0, hi = ranged ? to : t.length;
