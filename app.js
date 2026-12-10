@@ -1120,10 +1120,11 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
   $('instGo').addEventListener('click', async function () {
     if (INST) {
       try {
-        INST.prompt();
+        var pr = INST.prompt();
+        if (pr && pr.catch) pr.catch(function (e) { if (!e || e.name !== 'NotAllowedError') console.error(e); });
         var r = await INST.userChoice;
         if (r && r.outcome === 'accepted') instDone();
-      } catch (e) {}
+      } catch (e) { if (!e || e.name !== 'NotAllowedError') console.error(e); }
       INST = null;
       return;
     }
