@@ -188,25 +188,63 @@ function showLoad(got, total) {
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
 const isGz = (b) => { const u = new Uint8Array(b); if (u.length < 18 || u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
 const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
+let TOTAL = 0;
 // conv(buffer) validates and converts (throws when the file is bad). Network first (the service worker answers from its cache when offline), then the mirrors.
 async function getFile(name, conv) {
   const plan = [[name, {}], [name, { cache: 'reload' }], [MIRRORS[0] + name, {}], [MIRRORS[1] + name, {}]];
-  const prog = name === 'data.gz' ? showLoad : null;
+  const prog = name === 'data.gz' || /^d\d+\.gz$/.test(name) ? showLoad : null;
   let err = null;
   for (const [u, o] of plan) {
     try { return conv(await tryFetch(u, 45000, o, prog)); } catch (e) { err = e; }
   }
   throw err || new Error('load failed');
 }
-async function loadData() {
-  const [ix, wk, hd, al, buf] = await Promise.all([
-    getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('hidden.json', asJson).catch(() => null), getFile('alias.json', asJson).catch(() => null), getFile('data.gz', isGz)]);
-  if (ix) INDEX = ix; if (wk) WEAK = wk;
-  if (al) al.forEach((p) => { if (p && typeof p[0] === 'string' && Array.isArray(p[1])) ALIAS[p[0]] = p[1]; });
-  if (hd) { HID = new Set(hd); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); }
+async function gunzipJson(buf) {
   if (typeof DecompressionStream === 'undefined') throw new Error('متصفحك قديم ولا يدعم فك ضغط البيانات. حدّث المتصفح أو افتح التطبيق من سفاري/كروم الحديث.');
   const s = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
   return JSON.parse(await new Response(s).text());
+}
+async function loadCore() {
+  const hd = await getFile('hidden.json', asJson).catch(() => null);
+  if (hd) HID = new Set(hd);
+}
+async function loadExtra() {
+  const [ix, wk, al] = await Promise.all([getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('alias.json', asJson).catch(() => null)]);
+  if (ix) { INDEX = ix; INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); }
+  if (wk) WEAK = wk;
+  if (al) al.forEach((p) => { if (p && typeof p[0] === 'string' && Array.isArray(p[1])) ALIAS[p[0]] = p[1]; });
+}
+async function loadSmall() {
+  await loadCore();
+  await loadExtra();
+}
+// البيانات مقسّمة على أجزاء: نعرض الجزء الأول فورًا (مع الفهرس والملف المخفي فقط)، والباقي يُحمّل في الخلفية
+async function loadParts(onPartial, onFull) {
+  const manP = getFile('dman.json', asJson);
+  const coreP = loadCore();
+  const p0P = getFile('d0.gz', isGz);
+  p0P.catch(() => {});
+  const man = await manP;
+  if (!man || !Array.isArray(man.parts) || !man.parts.length || !man.total) throw new Error('manifest');
+  TOTAL = man.total;
+  const all = new Array(TOTAL);
+  const fill = async (p) => { const a = await gunzipJson(await getFile(p.f, isGz)); if (!Array.isArray(a)) throw new Error('part'); for (let j = 0; j < a.length; j++) all[p.s + j] = a[j]; };
+  const p0 = man.parts[0];
+  const a0 = await gunzipJson(p0.f === 'd0.gz' ? await p0P : await getFile(p0.f, isGz));
+  if (!Array.isArray(a0)) throw new Error('part');
+  for (let j = 0; j < a0.length; j++) all[p0.s + j] = a0[j];
+  await coreP;
+  onPartial(all.slice(0, p0.s + p0.n));
+  await Promise.all([loadExtra()].concat(man.parts.slice(1).map(fill)));
+  onFull(all.slice(0, TOTAL));
+}
+async function loadData() {
+  const small = loadSmall();
+  const buf = await getFile('data.gz', isGz);
+  await small;
+  const d = await gunzipJson(buf);
+  TOTAL = 0;
+  return d;
 }
 
 function stats() {
@@ -1129,7 +1167,7 @@ $('listsView').addEventListener('click', (e) => {
 $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newName') { e.preventDefault(); const b = $('listsView').querySelector('[data-act="mk"]'); if (b) b.click(); } });
 
 function init(data) {
-  rows = data; nbytes = Math.ceil(rows.length / 8);
+  rows = data; nbytes = Math.ceil((TOTAL || rows.length) / 8);
   idx = rows.map((r) => norm(r[0]));
   sidx = idx.map((t) => (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')));
   buildGroups();
@@ -1137,7 +1175,8 @@ function init(data) {
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = decode(saved);
   loadLists(); loadNotes();
-  $('fact').textContent = ar(GRP.length) + ' بطاقة · ' + ar(rows.length - HID.size) + ' حديثًا';
+  const prg = TOTAL && rows.length < TOTAL ? ' · بيجهّز ' + ar(Math.round((rows.length * 100) / TOTAL)) + '٪' : '';
+  $('fact').textContent = ar(GRP.length) + ' بطاقة · ' + ar(rows.length - HID.size) + ' حديثًا' + prg;
   $('progress').hidden = false;
   $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';
   $('chips').innerHTML = BOOKS.map((b) => '<button type="button" class="chip' + ((b === 'الكل' ? !sel.size : sel.has(b)) ? ' on' : '') + '" data-b="' + b + '" aria-pressed="' + ((b === 'الكل' ? !sel.size : sel.has(b))) + '">' + b + '</button>').join('');
@@ -1196,7 +1235,7 @@ $('restoreBtn').addEventListener('click', () => {
   bits = nb; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
-loadData().then(init).catch((er) => {
+loadParts((part) => init(part), (full) => init(full)).catch(() => loadData().then(init)).catch((er) => {
   $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button> <button type="button" class="chip" id="resetLoad">تنظيف وإعادة التحميل</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
   const rs = $('resetLoad');

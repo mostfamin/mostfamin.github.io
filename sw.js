@@ -1,7 +1,7 @@
-const CACHE = 'sahih-v213';
-const FILES = ['./', './index.html', './app.js', './style.css', './data.gz', './index.json', './logo.webp', './hidden.json', './weak.json', './alias.json', './narr.json', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'sahih-v214';
+const FILES = ['./', './index.html', './app.js', './style.css', './dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './index.json', './logo.webp', './hidden.json', './weak.json', './alias.json', './narr.json', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 // files the app cannot start without: a cache missing any of these must never replace a working one
-const CORE = ['./index.html', './app.js', './style.css', './data.gz', './index.json', './hidden.json'];
+const CORE = ['./index.html', './app.js', './style.css', './dman.json', './d0.gz', './index.json', './hidden.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);

@@ -44,7 +44,7 @@ details { margin-top: 8px; font-size: 13px; color: var(--ink2); }
 summary { cursor: pointer; padding: 6px 0; }
 textarea { width: 100%; font-family: monospace; font-size: 12px; direction: ltr; border: 1px solid var(--line); border-radius: 8px; padding: 8px; background: var(--page); color: var(--ink); }
 
-@font-face { font-family: "LaylaThuluth"; src: url("./LaylaThuluth.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "LaylaThuluth"; src: url("./LaylaThuluth.woff2") format("woff2"); font-display: swap; }
 .hero {
     margin: 8px 0 10px;
     padding: 12px 10px 14px;
@@ -148,7 +148,7 @@ body{padding-bottom:72px}
 .tools .sharemsg:empty{display:none}
 .totop{bottom:80px;transition:bottom .25s ease}
 body.barhide .totop{bottom:22px}
-@font-face { font-family: "Tajawal"; src: url("./Tajawal-Bold.ttf") format("truetype"); font-weight: 700; font-display: block; }
+@font-face { font-family: "Tajawal"; src: url("./Tajawal-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
 .hero .title { font-family: "Tajawal", "Noto Naskh Arabic", sans-serif; font-weight: 700; line-height: 1.35; text-shadow: 0 2px 3px rgba(0,0,0,.5); }
 .hero .sub { font-family: "Tajawal", "Noto Naskh Arabic", sans-serif; font-weight: 700; font-size: clamp(11px, 3.05vw, 18px); white-space: nowrap; }
 
