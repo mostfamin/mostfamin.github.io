@@ -24,9 +24,9 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .num { color: var(--teal); font-weight: 700; }
 .foot2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .book { margin: 0; font-size: 13px; font-weight: 700; color: var(--bk); }
-.aya { color: #5f0000; font-weight: 700; }
+.aya { color: #b3261e; font-weight: 700; }
 .weak { color: #1565c0; }
-.pq { font-weight: 700; color: #005300; }
+.pq { font-weight: 700; color: #146c43; }
 .rawi { color: #005c81; }
 .vref { font-weight: 400; font-size: .78em; color: #8a6d3b; white-space: nowrap; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
