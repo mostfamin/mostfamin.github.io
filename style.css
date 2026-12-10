@@ -130,8 +130,8 @@ html.dark .chart{background:var(--raised);box-shadow:none}
 html.dark .chart text{fill:var(--ink)}
 html.dark .chart [fill="#e6dfda"]{fill:var(--line)}
 html.dark .chart [stroke="#e6dfda"]{stroke:var(--line)}
-html.dark .aya{color:#c9acac}
-html.dark .pq{color:#97b397}
+html.dark .aya{color:#f2a189}
+html.dark .pq{color:#9adcb4}
 html.dark .rawi{color:#5cc2f0}
 html.dark .vref{color:#c9a86a}
 html.dark .sal{color:#5cc491}
