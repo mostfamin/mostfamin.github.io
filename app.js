@@ -78,12 +78,18 @@ function instShow() {
   const el = $('inst'); if (el) el.hidden = false;
 }
 
+const NARRW = new Set(['قال','فقال','قالت','فقالت','قالا','فقالا','قالوا','فقالوا','قلت','فقلت','قلنا','فقلنا','يقول','فيقول','تقول','فتقول','قيل','فقيل','قال لي','فقال لي','قال له','فقال له','ذكر','فذكر','قالا','قالتا']);
+const NARR_RE = /([\u0621-\u064A\u064B-\u0652\u0670\u0640]+)\s*:/g;
+const stripH = (s) => s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+function rawiMark(h) {
+  return h.replace(NARR_RE, (m, w) => (NARRW.has(stripH(w)) ? '<span class="rawi">' + m + '</span>' : m));
+}
 function renderMatn(matn, book, allowParen) {
   const re = allowParen === false ? TOKEN_NOPAREN : TOKEN;
   const parts = matn.split(re), marks = matn.match(re) || [];
   let out = '';
   for (let i = 0; i < parts.length; i++) {
-    out += esc(parts[i]).replace(VREF, '<span class="vref">$&</span>');
+    out += rawiMark(esc(parts[i]).replace(VREF, '<span class="vref">$&</span>'));
     if (i < marks.length) {
       const m = marks[i];
       if (m[0] === '{' || (m[0] === '(' && parenIsVerse(m.slice(1, -1), book))) out += '<span class="aya">' + esc(m) + '</span>';
@@ -613,7 +619,7 @@ const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 function cardHTML(i, num, extra, loc, mv) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
   return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
-    '</p><div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
+    '</p>' + (rows[rep][3] ? '<p class="hukm">حكم الألباني: ' + esc(rows[rep][3]) + '</p>' : '') + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
 function remapAll() {
