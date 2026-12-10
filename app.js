@@ -1038,22 +1038,51 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
     try { localStorage.setItem(TKEY, dark ? '1' : '0'); } catch (e) {}
     applyTheme();
   });
-  var fs = 'm';
-  try { fs = localStorage.getItem(FKEY) || 'm'; } catch (e) {}
-  if (fs !== 's' && fs !== 'm' && fs !== 'l') fs = 'm';
-  function applyFs() {
-    document.documentElement.classList.toggle('fs-s', fs === 's');
-    document.documentElement.classList.toggle('fs-l', fs === 'l');
-    document.querySelectorAll('.fbtn').forEach(function (b) { b.classList.toggle('on', b.dataset.fs === fs); });
-  }
-  applyFs();
-  document.querySelectorAll('.fbtn').forEach(function (b) {
-    b.addEventListener('click', function () {
-      fs = b.dataset.fs;
-      try { localStorage.setItem(FKEY, fs); } catch (e) {}
-      applyFs();
+  var FKEY2 = 'sahih.fs.v2', SIZES = [16, 18, 20, 22, 24], OLDMAP = { s: 1, m: 2, l: 4 };
+  var lvl = 2;
+  try {
+    var n = parseInt(localStorage.getItem(FKEY2) || '', 10);
+    if (n >= 1 && n <= 5) lvl = n;
+    else { var o = localStorage.getItem(FKEY); if (o && OLDMAP[o]) { lvl = OLDMAP[o]; migrated = true; } }
+  } catch (e) {}
+  var fsCtl = $('fsCtl'), fsUp = $('fsUp'), fsDn = $('fsDn'), fsA = $('fsA'), fsPop = $('fsPop');
+  var ARD = ['٠', '١', '٢', '٣', '٤', '٥'];
+  if (fsCtl) {
+    var fsOpts = SIZES.map(function (px, i) {
+      var b = document.createElement('button'), g = 11 + i * 3;
+      b.type = 'button'; b.className = 'fsOpt'; b.dataset.lvl = String(i + 1);
+      b.setAttribute('role', 'menuitemradio');
+      b.setAttribute('aria-label', 'حجم ' + ARD[i + 1]);
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="' + g + '" height="' + g + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21L12 3l9 18M6.8 14.5h10.4"/></svg>';
+      b.addEventListener('click', function (e) { e.stopPropagation(); setLvl(parseInt(b.dataset.lvl, 10)); closePop(); });
+      return b;
     });
-  });
+    fsOpts.forEach(function (b) { fsPop.appendChild(b); });
+    var paintFs = function () {
+      document.documentElement.style.setProperty('--matn-size', SIZES[lvl - 1] + 'px');
+      fsUp.disabled = lvl >= 5; fsDn.disabled = lvl <= 1;
+      var g = fsA.querySelector('svg'), w = 12 + lvl * 1.4;
+      g.setAttribute('width', w.toFixed(1)); g.setAttribute('height', w.toFixed(1));
+      fsA.setAttribute('aria-label', 'حجم الخط: ' + ARD[lvl] + ' من ٥');
+      fsOpts.forEach(function (b) { var on = parseInt(b.dataset.lvl, 10) === lvl; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    };
+    var saveFs = function () {
+      try {
+        localStorage.setItem(FKEY2, String(lvl));
+        localStorage.setItem(FKEY, lvl <= 1 ? 's' : (lvl <= 3 ? 'm' : 'l'));
+      } catch (e) {}
+    };
+    var setLvl = function (n) { n = Math.max(1, Math.min(5, n)); if (n !== lvl) { lvl = n; saveFs(); } paintFs(); };
+    var closePop = function () { fsPop.hidden = true; fsA.setAttribute('aria-expanded', 'false'); };
+    var openPop = function () { fsPop.hidden = false; fsA.setAttribute('aria-expanded', 'true'); };
+    fsUp.addEventListener('click', function (e) { e.stopPropagation(); setLvl(lvl + 1); });
+    fsDn.addEventListener('click', function (e) { e.stopPropagation(); setLvl(lvl - 1); });
+    fsA.addEventListener('click', function (e) { e.stopPropagation(); if (fsPop.hidden) openPop(); else closePop(); });
+    document.addEventListener('click', function (e) { if (!fsPop.hidden && !fsCtl.contains(e.target)) closePop(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !fsPop.hidden) closePop(); });
+    paintFs();
+    if (migrated) saveFs();
+  }
   $('shareBtn').addEventListener('click', function () {
     var url = 'https://mostfamin.github.io/';
     var text = 'تطبيق (صحيح الكتب الستة) كل أحاديث النبي ﷺ من صحيح البخاري وصحيح مسلم وصحيح أبي داود وصحيح الترمذي وصحيح النسائي وصحيح ابن ماجه', data = { text: text, url: url }, full = text + '\n' + url;
