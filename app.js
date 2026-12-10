@@ -453,7 +453,7 @@ const ISN_NOTE = new Set('اسقطتهن اسقطت تابعه نحوه مثله
 const ISN_REJECT = new Set('بذلك بذا فيه منه به له لها بهذا'.split(' '));
 const ISN_PRE = new Set([...ISN_SPEECH, 'ان', 'انه', 'انها', 'عن']);
 const ISN_PSEUDO = new Set([...ISN_SPEECH, ...ISN_ANNA, ...ISN_FILL, ...ISN_PW]);
-function isnadCut(t) {
+function isnadCut0(t) {
   const toks = []; const re = /\S+/g; let m;
   while ((m = re.exec(t)) && toks.length < 40) toks.push([m.index, m[0], norm(m[0])]);
   const n = toks.length;
@@ -518,6 +518,81 @@ function isnadCut(t) {
     i++;
   }
   return 0;
+}
+// ---- طبقة ثانية: لو القص الأصلي فشل أو ساب سندًا في أول النص، نجد أول بداية متن حقيقية ----
+function isnadBack(t, pos) {
+  for (let k = pos - 1; k >= 0 && k > pos - 8; k--) {
+    const c = t[k];
+    if (c === '"' || c === '\u00AB' || c === '(') return k;
+    if (!/\s/.test(c)) break;
+  }
+  if (pos < 2) return 0;
+  const rest = t.slice(pos);
+  if (rest.length < 15) return 0;
+  const fw = norm((rest.trim().split(/\s+/)[0] || ''));
+  if (ISN_START.has(fw) || ISN_HEAR.has(fw) || fw === '\u0639\u0646' || ISN_LINK.has(fw)) return 0;
+  return pos;
+}
+function isnadFallback(t) {
+  const T = []; const re = /\S+/g; let m;
+  while ((m = re.exec(t)) && T.length < 80) T.push([m.index, norm(m[0])]);
+  const n = T.length;
+  if (!n) return 0;
+  const nz = T.map((x) => x[1]);
+  const st0 = (w) => ISN_START.has(w) || ISN_HEAR.has(w) || w === '\u0639\u0646';
+  if (!st0(nz[0])) return 0;
+  const link = (w) => ISN_LINK.has(w) || ISN_HEAR.has(w);
+  const isFill = (w) => ISN_FILL.has(w) || ISN_PW.has(w) || !w;
+  // صف إحالة: العرض يبدأ من كلمة الإحالة نفسها
+  for (let i = 2; i < n && i < 40; i++) {
+    const w = nz[i];
+    if (w === '\u0628\u0647\u0630\u0627' || w === '\u0628\u0645\u062b\u0644\u0647' || w === '\u0646\u062d\u0648\u0647' || w === '\u0645\u062b\u0644\u0647' || w === '\u0628\u0645\u0639\u0646\u0627\u0647' || w === '\u0628\u0645\u062b\u0644') {
+      const rest = t.slice(T[i][0]);
+      if (rest.length >= 8) return T[i][0];
+    }
+  }
+  // كلام منقول: القص عند أول علامة تنصيص بعد السند
+  const q = t.search(/["\u00AB]/);
+  if (q > 10) {
+    const before = t.slice(0, q).trim();
+    const lastw = norm((before.split(/\s+/).pop() || ''));
+    if (ISN_LINK.has(lastw) || ISN_HEAR.has(lastw) || /\u0639\u0646|\u062d\u062f\u062b\u0646\u0627|\u0623\u062e\u0628\u0631\u0646\u0627|\u0623\u0646\u0628\u0623\u0646\u0627/.test(before)) {
+      const rest = t.slice(q);
+      const fw = norm((rest.trim().split(/\s+/)[0] || ''));
+      if (rest.length >= 15 && !(st0(fw) || link(fw))) return q;
+    }
+  }
+  // مشي على السلسلة: أول بداية متن حقيقية
+  let i = 0, g = 0;
+  while (i < n && g++ < 60) {
+    const w = nz[i];
+    if (ISN_SPEECH.has(w)) {
+      let j = i + 1;
+      while (j < n && (ISN_PROPHET.has(nz[j]) || isFill(nz[j]))) j++;
+      if (j < n && link(nz[j])) { i = j; continue; }
+      return j < n ? isnadBack(t, T[j][0]) : 0;
+    }
+    if (link(w) || ISN_PROPHET.has(w) || isFill(w)) { i++; continue; }
+    if (ISN_ANNA.has(w) && i >= 2) {
+      let j = i + 1;
+      while (j < n && isFill(nz[j])) j++;
+      if (j < n && ISN_PROPHET.has(nz[j])) { i++; continue; }
+      return isnadBack(t, T[i][0]);
+    }
+    if (ISN_CONTENT.has(w) && i >= 2) return isnadBack(t, T[i][0]);
+    let j = i + 1, hops = 0;
+    while (j < n && hops < 4 && (isFill(nz[j]) || (!ISN_LINK.has(nz[j]) && !ISN_HEAR.has(nz[j]) && !ISN_SPEECH.has(nz[j]) && !ISN_CONTENT.has(nz[j]) && !ISN_PROPHET.has(nz[j])))) { j++; hops++; }
+    if (j < n && (link(nz[j]) || ISN_SPEECH.has(nz[j]))) { i = j; continue; }
+    return isnadBack(t, T[i][0]);
+  }
+  return 0;
+}
+function isnadCut(t) {
+  const p = isnadCut0(t);
+  const shown = p > 0 ? t.slice(p) : t;
+  const fw = norm((shown.trim().split(/\s+/)[0] || ''));
+  const bad = ISN_START.has(fw) || ISN_HEAR.has(fw) || fw === '\u0639\u0646' || ISN_LINK.has(fw);
+  return bad ? isnadFallback(t) : p;
 }
 const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
 const shortBook = (n) => n.replace(/^صحيح /, '');
