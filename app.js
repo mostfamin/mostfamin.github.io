@@ -353,8 +353,8 @@ function renderBrowse() {
 function setMode(m) {
   $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l';
   $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
-  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l');
-  $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l');
+  const tabs = { tabS: !(m === 'b' || m === 't' || m === 'l'), tabB: m === 'b', tabT: m === 't', tabL: m === 'l' };
+  Object.keys(tabs).forEach((k) => { const el = $(k); el.classList.toggle('on', tabs[k]); el.setAttribute('aria-selected', tabs[k] ? 'true' : 'false'); });
   if (m === 'b') renderBrowse();
   if (m === 't') renderProgress();
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
@@ -1039,7 +1039,7 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
     applyTheme();
   });
   var FKEY2 = 'sahih.fs.v2', SIZES = [16, 18, 20, 22, 24], OLDMAP = { s: 1, m: 2, l: 4 };
-  var lvl = 2;
+  var lvl = 2, migrated = false;
   try {
     var n = parseInt(localStorage.getItem(FKEY2) || '', 10);
     if (n >= 1 && n <= 5) lvl = n;

@@ -250,3 +250,9 @@ html.dark .nbtn:active{background:rgba(87,184,164,.20)}
 .instl li{margin:6px 0}
 .instn{margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.8}
 .isti{vertical-align:-3px;color:var(--teal);margin:0 2px}
+
+/* شاشات ضيقة جدًا (أقل من 360px): شريط التبويبات يلتف سطرين بدل ما يفيض أفقيًا */
+@media (max-width: 359px) {
+  .tabs { flex-wrap: wrap; }
+  .tab { flex: 1 1 calc(50% - 4px); }
+}
