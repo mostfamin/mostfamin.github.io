@@ -111,7 +111,7 @@ function renderRow(i, from, to) {
   (WEAK[i] || []).forEach(([x, y]) => { const a = Math.max(0, x - lo), z = Math.min(t.length, y - lo); if (z > a) w.push([a, z]); });
   const q = [];
   if ((t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
-  if (t.indexOf('\u00AB') >= 0 && (t.match(/\u00AB/g) || []).length % 2 === 0 && (t.match(/\u00BB/g) || []).length % 2 === 0) { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
+  if (t.indexOf('\u00AB') >= 0 && (t.match(/\u00AB/g) || []).length > 0 && (t.match(/\u00AB/g) || []).length === (t.match(/\u00BB/g) || []).length) { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
   { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) q.push([m2.index, m2.index + m2[0].length]); }
   if (!w.length && !q.length) return renderMatn(t, b);
   const cuts = new Set([0, t.length]);
