@@ -160,10 +160,30 @@ function save() {
 // ---- data loading: network (with retries + mirrors) ----
 // the old private IndexedDB copy was removed (the service worker cache already serves the files offline); drop any leftover database once
 try { indexedDB.deleteDatabase('sahih-data'); } catch (e) {}
-async function tryFetch(url, ms, opts) {
+async function tryFetch(url, ms, opts, prog) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
-  try { const r = await fetch(url, Object.assign({ signal: c.signal }, opts || {})); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.arrayBuffer(); }
+  try {
+    const r = await fetch(url, Object.assign({ signal: c.signal }, opts || {}));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const total = +(r.headers.get('content-length') || 0);
+    if (!prog || !total || !r.body || !r.body.getReader) return await r.arrayBuffer();
+    const rd = r.body.getReader(), chunks = []; let got = 0, last = 0;
+    for (;;) {
+      const s = await rd.read(); if (s.done) break;
+      chunks.push(s.value); got += s.value.length;
+      const now = Date.now();
+      if (now - last > 300) { last = now; prog(got, total); }
+    }
+    const out = new Uint8Array(got); let o = 0;
+    for (const ch of chunks) { out.set(ch, o); o += ch.length; }
+    prog(got, total);
+    return out.buffer;
+  }
   finally { clearTimeout(t); }
+}
+function showLoad(got, total) {
+  const el = document.getElementById('fact');
+  if (el) el.textContent = 'بيجهّز… ' + Math.min(99, Math.round(got * 100 / total)) + '٪';
 }
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
 const isGz = (b) => { const u = new Uint8Array(b); if (u.length < 18 || u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
@@ -171,9 +191,10 @@ const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
 // conv(buffer) validates and converts (throws when the file is bad). Network first (the service worker answers from its cache when offline), then the mirrors.
 async function getFile(name, conv) {
   const plan = [[name, {}], [name, { cache: 'reload' }], [MIRRORS[0] + name, {}], [MIRRORS[1] + name, {}]];
+  const prog = name === 'data.gz' ? showLoad : null;
   let err = null;
   for (const [u, o] of plan) {
-    try { return conv(await tryFetch(u, 45000, o)); } catch (e) { err = e; }
+    try { return conv(await tryFetch(u, 45000, o, prog)); } catch (e) { err = e; }
   }
   throw err || new Error('load failed');
 }
@@ -1101,8 +1122,15 @@ $('restoreBtn').addEventListener('click', () => {
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 loadData().then(init).catch((er) => {
-  $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button>';
+  $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button> <button type="button" class="chip" id="resetLoad">تنظيف وإعادة التحميل</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
+  const rs = $('resetLoad');
+  if (rs) rs.addEventListener('click', async () => {
+    rs.textContent = 'بينظّف…';
+    try { if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map((x) => x.unregister())); } } catch (e) {}
+    try { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); } catch (e) {}
+    location.reload();
+  });
 });
 rpFlush();
 if ('serviceWorker' in navigator) {
