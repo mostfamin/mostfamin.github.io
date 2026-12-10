@@ -1,4 +1,4 @@
-const CACHE = 'sahih-v169';
+const CACHE = 'sahih-v170';
 const FILES = ['./', './index.html', './app.js', './style.css', './data.gz', './index.json', './logo.webp', './hidden.json', './weak.json', './alias.json', './narr.json', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', (e) => {
   // add each file on its own so one failed download cannot block the whole install
