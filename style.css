@@ -24,7 +24,7 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .num { color: var(--teal); font-weight: 700; }
 .foot2 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .book { margin: 0; font-size: 13px; font-weight: 700; color: var(--bk); }
-.aya { color: #c62828; }
+.aya { color: #c62828; font-weight: 700; }
 .weak { color: #1565c0; }
 .pq { font-weight: 700; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }

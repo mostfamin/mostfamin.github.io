@@ -94,17 +94,22 @@ function renderMatn(matn, book, allowParen) {
 }
 
 let WEAK = {};
+// السند لا يُكتب في التطبيق: البطاقة تبدأ من أول المتن. lo = موضع بداية العرض داخل نص الصف.
 function renderRow(i, from, to) {
-  const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [], ranged = from !== undefined;
+  const full = rows[i][0], b = rows[i][1];
+  const lo = from === undefined ? isnadCut(full) : from;
+  const hi = to === undefined ? full.length : to;
+  const t = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
+  const w = [];
+  (WEAK[i] || []).forEach(([x, y]) => { const a = Math.max(0, x - lo), z = Math.min(t.length, y - lo); if (z > a) w.push([a, z]); });
   const q = [];
-  if (!ranged && (t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
-  if (!ranged && t.indexOf('\u00AB') >= 0 && (t.match(/\u00AB/g) || []).length % 2 === 0 && (t.match(/\u00BB/g) || []).length % 2 === 0) { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
-  if (!ranged && EMPH[i] === 'paren') { const re2 = /\([^)]*\)/g; let m2; while ((m2 = re2.exec(t))) q.push([m2.index, m2.index + m2[0].length]); }
-  if (!ranged && !w.length && !q.length) return renderMatn(t, b);
-  const lo = ranged ? from : 0, hi = ranged ? to : t.length;
-  const cuts = new Set([lo, hi]);
+  if ((t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
+  if (t.indexOf('\u00AB') >= 0 && (t.match(/\u00AB/g) || []).length % 2 === 0 && (t.match(/\u00BB/g) || []).length % 2 === 0) { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
+  { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) q.push([m2.index, m2.index + m2[0].length]); }
+  if (!w.length && !q.length) return renderMatn(t, b);
+  const cuts = new Set([0, t.length]);
   w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); q.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
-  const c = Array.from(cuts).filter((x) => x >= lo && x <= hi).sort((x, y) => x - y);
+  const c = Array.from(cuts).filter((x) => x >= 0 && x <= t.length).sort((x, y) => x - y);
   let out = '';
   for (let k = 0; k < c.length - 1; k++) {
     const x = c[k], y = c[k + 1];
@@ -405,12 +410,93 @@ function narrRange(t) {
   while (to > from && /[\s\u200f\u200e]/.test(t[to - 1])) to--;
   return to - from < 8 ? [0, t.length] : [from, to];
 }
+// ---- إخفاء السند في العرض فقط (بلا أي تغيير في البيانات): يرجع موضع أول حرف من المتن، أو 0 ----
+const ISN_START = new Set('حدثنا حدثني حدثناه حدثنيه حدثتنا حدثتني وحدثنا وحدثني وحدثناه وحدثنيه اخبرنا اخبرني اخبرناه اخبرتنا اخبرتني انبانا انباني انباتنا انباتني'.split(' '));
+const ISN_HEAR = new Set('سمعت سمعنا سمع سمعته سمعتها'.split(' '));
+const ISN_LINK = new Set([...ISN_START, ...ISN_HEAR, 'عن', 'اخبره', 'اخبرهم', 'اخبرهما', 'حدثه', 'حدثهم', 'حدثهما']);
+const ISN_CONT = new Set([...ISN_START, ...ISN_HEAR, 'اخبره', 'اخبرهم', 'اخبرهما', 'حدثه', 'حدثهم', 'حدثهما']);
+const ISN_SPEECH = new Set('قال قالت قالا قالوا يقول تقول فقال وقال فقالت وقالت'.split(' '));
+const ISN_PROPHET = new Set(['رسول', 'النبي']);
+const ISN_ANNA = new Set('ان انه انها انهم انهما'.split(' '));
+const ISN_FILL = new Set('ابن بن ابي ابيه ابو بنت رضي الله عنه عنها عنهما عنهم تعالي صلي عليه وسلم عبد حديث ذكر'.split(' '));
+const ISN_PW = new Set('رسول النبي الله صلي عليه وسلم تعالي'.split(' '));
+const ISN_CONTENT = new Set('في من الي ما لا لم لن قد كان كانت كانوا هذا هذه ذلك التي الذي كل بعض عند بعد قبل يوم اذا ثم او هو هي هم لكن حتي بين غير الا ولا فلا وما ومن اي نعم كيف لماذا انما اما فان وان'.split(' '));
+const ISN_NOTE = new Set('اسقطتهن اسقطت تابعه نحوه مثله'.split(' '));
+const ISN_REJECT = new Set('بذلك بذا فيه منه به له لها بهذا'.split(' '));
+const ISN_PRE = new Set([...ISN_SPEECH, 'ان', 'انه', 'انها', 'عن']);
+const ISN_PSEUDO = new Set([...ISN_SPEECH, ...ISN_ANNA, ...ISN_FILL, ...ISN_PW]);
+function isnadCut(t) {
+  const toks = []; const re = /\S+/g; let m;
+  while ((m = re.exec(t)) && toks.length < 40) toks.push([m.index, m[0], norm(m[0])]);
+  const n = toks.length;
+  if (!n) return 0;
+  const nz = toks.map((x) => x[2]);
+  if (!(ISN_START.has(nz[0]) || ISN_HEAR.has(nz[0]) || nz[0] === 'عن')) return 0;
+  function ok(pos) {
+    const pre = t.slice(0, pos);
+    if (/["«»(){}]/.test(pre)) return 0;
+    const pz = pre.trim().split(/\s+/).map(norm);
+    if (pz.length > 14) return 0;
+    if (pz.indexOf('عن') < 0 && !pz.some((x) => !ISN_LINK.has(x) && !ISN_PSEUDO.has(x))) return 0;
+    const rest = t.length - pos;
+    return rest >= 15 && rest >= 0.25 * t.length ? pos : 0;
+  }
+  let i = 0;
+  while (i < n) {
+    const w = nz[i];
+    if (ISN_HEAR.has(w)) { // «سمعت رسول الله ﷺ يقول» بداية المتن وليست سندا يُحذف
+      let j = i + 1, seen = false;
+      while (j < n && j <= i + 4) {
+        if (ISN_PROPHET.has(nz[j])) { seen = true; j++; continue; }
+        if (seen && (nz[j] === 'صلي' || nz[j] === 'الله' || nz[j] === 'عليه' || nz[j] === 'وسلم' || !nz[j])) { j++; continue; }
+        break;
+      }
+      if (seen) return ok(toks[i][0]);
+      i++; continue;
+    }
+    if (ISN_SPEECH.has(w)) {
+      const nxt = i + 1 < n ? nz[i + 1] : '';
+      if (ISN_PROPHET.has(nxt)) return ok(toks[i][0]);
+      let k = i + 1;
+      while (k < n && k <= i + 3 && !ISN_LINK.has(nz[k]) && !ISN_SPEECH.has(nz[k]) && !ISN_CONTENT.has(nz[k])) k++;
+      if (k < n && (ISN_CONT.has(nz[k]) || ISN_SPEECH.has(nz[k]))) { i = k; continue; }
+      if (ISN_NOTE.has(nxt)) return 0;
+      return ok(toks[i][0]);
+    }
+    if (ISN_PROPHET.has(w)) {
+      let j = i + 1, verb = -1;
+      while (j < n && j <= i + 7) {
+        if (ISN_SPEECH.has(nz[j])) { verb = j; break; }
+        if (nz[j] === 'صلي' || nz[j] === 'الله' || nz[j] === 'عليه' || nz[j] === 'وسلم' || !nz[j]) { j++; continue; }
+        break;
+      }
+      if (verb >= 0) return ok(toks[verb][0]);
+      const prev = i > 0 ? nz[i - 1] : '';
+      if (!ISN_PRE.has(prev)) return 0;
+      if (j < n && ISN_REJECT.has(nz[j])) return 0;
+      if (prev === 'ان' || prev === 'انه' || prev === 'انها') return ok(toks[i - 1][0]);
+      return ok(toks[i][0]);
+    }
+    if (ISN_ANNA.has(w) && i > 0) {
+      const nxt = i + 1 < n ? nz[i + 1] : '';
+      if (ISN_PROPHET.has(nxt)) { i++; continue; }
+      let k = i + 1;
+      while (k < n && k <= i + 3 && !ISN_LINK.has(nz[k]) && !ISN_SPEECH.has(nz[k]) && !ISN_CONTENT.has(nz[k])) k++;
+      if (k < n && (ISN_CONT.has(nz[k]) || ISN_SPEECH.has(nz[k]))) { i = k; continue; }
+      return ok(toks[i][0]);
+    }
+    if (ISN_LINK.has(w) || ISN_FILL.has(w)) { i++; continue; }
+    if (ISN_CONTENT.has(w)) return 0;
+    i++;
+  }
+  return 0;
+}
 const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
 const shortBook = (n) => n.replace(/^صحيح /, '');
 function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
 function narrCard(c, n) {
-  const rep = c.r, on = c.x.some((r) => gRead(r)), r = narrRange(rows[rep][0]);
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, r[0], r[1]) +
+  const rep = c.r, on = c.x.some((r) => gRead(r));
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep) +
     '</p><div class="foot2"><p class="book">' + esc(c.label) + '</p><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></div>';
 }
