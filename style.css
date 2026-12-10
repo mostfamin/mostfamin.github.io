@@ -27,6 +27,7 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .aya { color: #c62828; font-weight: 700; }
 .weak { color: #1565c0; }
 .pq { font-weight: 700; }
+.vref { font-weight: 400; font-size: .78em; color: #8a6d3b; white-space: nowrap; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
 .rd { width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .rd svg path { fill: none; stroke: var(--ink4); stroke-width: 1.8; stroke-linejoin: round; }
@@ -129,6 +130,7 @@ html.dark .chart text{fill:var(--ink)}
 html.dark .chart [fill="#e6dfda"]{fill:var(--line)}
 html.dark .chart [stroke="#e6dfda"]{stroke:var(--line)}
 html.dark .aya{color:#ef9a9a}
+html.dark .vref{color:#c9a86a}
 html.dark .sal{color:#5cc491}
 html.dark .back{color:var(--teal)}
 html.dark .card.read{background:rgba(92,196,145,.10)}
