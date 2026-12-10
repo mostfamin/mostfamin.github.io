@@ -640,7 +640,7 @@ const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 function cardHTML(i, num, extra, loc, mv) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
   return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
-    '</p>' + (rows[rep][3] ? '<p class="hukm">حكم الألباني: ' + esc(rows[rep][3]) + '</p>' : '') + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
+    '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
 function remapAll() {

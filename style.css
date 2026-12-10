@@ -28,7 +28,6 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .weak { color: #1565c0; }
 .pq { font-weight: 700; color: #005300; }
 .rawi { color: #005c81; }
-.hukm { border-top: 1px solid var(--line); margin: 2px 0 6px; padding-top: 6px; font-size: 13px; color: var(--ink2); }
 .vref { font-weight: 400; font-size: .78em; color: #8a6d3b; white-space: nowrap; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
 .rd { width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
