@@ -102,13 +102,86 @@ function renderMatn(matn, book, allowParen) {
 
 let WEAK = {};
 // السند لا يُكتب في التطبيق: البطاقة تبدأ من أول المتن. lo = موضع بداية العرض داخل نص الصف.
+
+// سطر حكم الإمام (قال أبو عيسى/أبو داود/ابن ماجه … هذا حديث…) ما يتعرضش في البطاقة.
+// البيانات كما هي في data.gz؛ الحجب في العرض فقط، والبحث بيفضل على النص الكامل.
+const IMAM_RE = /\u0642\u0627\u0644\s*(?:\u0627|\u0623)\u0628\u0648\s*(?:\u0639\u064A\u0633\u064A|\u062F\u0627\u0648\u062F|\u0627\u0628\u0646\s*\u0645\u0627\u062C\u0647)/g;
+const GRADE_RE = /(\u0647\u0630\u0627 \u062D\u062F\u064A\u062B|\u062D\u062F\u064A\u062B \u062D\u0633\u0646|\u062D\u062F\u064A\u062B \u0635\u062D\u064A\u062D|\u062D\u062F\u064A\u062B \u063A\u0631\u064A\u0628|\u062D\u062F\u064A\u062B \u0636\u0639\u064A\u0641|\u062D\u062F\u064A\u062B \u0645\u0646\u0643\u0631|\u062D\u062F\u064A\u062B \u0645\u062E\u062A\u0635\u0631|\u062D\u062F\u064A\u062B \u0645\u0646\u0633\u0648\u062E|\u062D\u062F\u064A\u062B \u0646\u0628\u064A\u0644)/;
+const IMAM_STOP = '.\u06D4\u061F!';
+const IMAM_KEEP = ['\u0648\u0633\u0623\u0644\u062A', '\u0633\u0623\u0644\u062A', '\u0648\u0633\u0645\u0639\u062A', '\u0633\u0645\u0639\u062A', '\u0642\u0627\u0644 \u0639\u0644\u064A', '\u0642\u0627\u0644 \u0645\u062D\u0645\u062F', '\u0642\u0627\u0644 \u064A\u062D\u064A\u064A', '\u0642\u0627\u0644 \u0623\u062D\u0645\u062F', '\u0642\u0627\u0644 \u0625\u0633\u062D\u0642', '\u0642\u0627\u0644 \u0627\u0628\u0648 \u0639\u0628\u062F \u0627\u0644\u0644\u0647'];
+function imamNorm(t) {
+  const out = [], mp = [];
+  for (let i = 0; i < t.length; i++) {
+    let c = t.charCodeAt(i);
+    if ((c >= 0x610 && c <= 0x61A) || (c >= 0x64B && c <= 0x655) || c === 0x670 || (c >= 0x6D6 && c <= 0x6ED) || c === 0x640 || (c >= 0x200B && c <= 0x200F) || c === 0x61C || c === 0xFEFF) continue;
+    if (c === 0x623 || c === 0x625 || c === 0x622) c = 0x627; else if (c === 0x649) c = 0x64A; else if (c === 0x629) c = 0x647;
+    out.push(String.fromCharCode(c)); mp.push(i);
+  }
+  return [out.join(''), mp];
+}
+function imamRanges(t) {
+  const nm = imamNorm(t), n = nm[0], mp = nm[1], rs = [];
+  IMAM_RE.lastIndex = 0;
+  let m;
+  while ((m = IMAM_RE.exec(n))) {
+    let end = -1;
+    for (let k = m.index + m[0].length; k < n.length; k++) if (IMAM_STOP.indexOf(n[k]) !== -1) { end = k + 1; break; }
+    if (end < 0) end = n.length;
+    // كلام الإمام اللي مش حكم (سألت/سمعت/قال فلان) بيفضل معروض
+    const seg = n.slice(m.index, end);
+    let cut = -1;
+    IMAM_KEEP.forEach((w) => { const k = seg.indexOf(w, 12); if (k > 0 && (cut < 0 || k < cut)) cut = k; });
+    if (cut > 0) end = m.index + cut;
+    if (!GRADE_RE.test(n.slice(m.index, end))) continue;
+    const a = mp[m.index], b = end - 1 < mp.length ? mp[end - 1] + 1 : t.length;
+    if (b > a) rs.push([a, b]);
+  }
+  return rs;
+}
+// بيرجّع [النص المنضّف, خريطة المواضع] — المسافات بتتلم بعد الحجب ومفيش سطر فاضي.
+function imamStrip(t) {
+  const rs = imamRanges(t);
+  if (!rs.length) return [t, null];
+  const keep = new Uint8Array(t.length).fill(1);
+  rs.forEach(([a, b]) => { for (let k = a; k < b; k++) keep[k] = 0; });
+  const PUNC = '.\u060C\u061B:\u061F!\u00BB';
+  let out = '', sp = false;
+  const map = new Int32Array(t.length + 1);
+  for (let k = 0; k < t.length; k++) {
+    if (!keep[k]) { map[k] = out.length; continue; }
+    const ch = t[k];
+    if (ch === ' ' || ch === '\u00A0' || ch === '\t') {
+      let j = k + 1, nxt = '';
+      while (j < t.length) { if (keep[j]) { nxt = t[j]; break; } j++; }
+      if (sp || !out.length || (nxt && PUNC.indexOf(nxt) !== -1)) { map[k] = out.length; continue; }
+      sp = true; map[k] = out.length; out += ' '; continue;
+    }
+    sp = false; map[k] = out.length; out += ch;
+  }
+  map[t.length] = out.length;
+  let end = out.length;
+  while (end > 0 && (out[end - 1] === ' ' || out[end - 1] === '\u00A0')) end--;
+  let txt = out.slice(0, end);
+  // لو الحجب خلّى آخر النص من غير نقطة، نضيفها عشان السطر يفضل طبيعي
+  const last = rs[rs.length - 1];
+  if (txt && last[1] >= t.replace(/\s+$/, '').length && '.\u060C\u061B!\u061F\u00BB'.indexOf(txt[txt.length - 1]) === -1) txt += '.';
+  return [txt, map];
+}
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
   const lo = from === undefined ? isnadCut(full) : from;
   const hi = to === undefined ? full.length : to;
-  const t = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
+  const raw = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
+  const st = imamStrip(raw);
+  const t = st[0].trim() ? st[0] : raw, mp = st[0].trim() ? st[1] : null;
   const w = [];
-  (WEAK[i] || []).forEach(([x, y]) => { const a = Math.max(0, x - lo), z = Math.min(t.length, y - lo); if (z > a) w.push([a, z]); });
+  (WEAK[i] || []).forEach(([x, y]) => {
+    const a = Math.max(0, x - lo), z = Math.min(raw.length, y - lo);
+    if (z <= a) return;
+    if (!mp) { w.push([a, z]); return; }
+    const a2 = mp[a], z2 = z - 1 < raw.length ? mp[z - 1] + 1 : t.length;
+    if (z2 > a2) w.push([a2, z2]);
+  });
   const q = [];
   { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
   { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
