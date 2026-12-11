@@ -108,6 +108,7 @@ let WEAK = {};
 const IMAM_RE = /\u0642\u0627\u0644\s*(?:\u0627|\u0623)\u0628\u0648\s*(?:\u0639\u064A\u0633\u064A|\u062F\u0627\u0648\u062F|\u0627\u0628\u0646\s*\u0645\u0627\u062C\u0647)/g;
 const GRADE_RE = /(\u0647\u0630\u0627 \u062D\u062F\u064A\u062B|\u062D\u062F\u064A\u062B \u062D\u0633\u0646|\u062D\u062F\u064A\u062B \u0635\u062D\u064A\u062D|\u062D\u062F\u064A\u062B \u063A\u0631\u064A\u0628|\u062D\u062F\u064A\u062B \u0636\u0639\u064A\u0641|\u062D\u062F\u064A\u062B \u0645\u0646\u0643\u0631|\u062D\u062F\u064A\u062B \u0645\u062E\u062A\u0635\u0631|\u062D\u062F\u064A\u062B \u0645\u0646\u0633\u0648\u062E|\u062D\u062F\u064A\u062B \u0646\u0628\u064A\u0644)/;
 const IMAM_STOP = '.\u06D4\u061F!';
+const IMAM_BREAK = ['\u0648\u0641\u064A \u0627\u0644\u0628\u0627\u0628', '\u0648\u0641\u064A \u0647\u0630\u0627 \u0627\u0644\u0628\u0627\u0628', '\u0648\u0642\u062F \u0631\u0648\u0649', '\u0648\u0642\u062F \u0631\u0648\u064A', '\u0648\u0631\u0648\u0649', '\u0648\u0631\u0648\u064A', '\u0648\u0631\u0648\u0627\u0647', '\u0631\u0648\u0627\u0647', '\u0631\u0648\u0627\u064A\u0629', '\u0648\u062D\u062F\u064A\u062B', '\u0642\u0627\u0644 ', '\u0648\u0642\u0627\u0644 ', '\u0648\u0647\u0630\u0627', '\u0648\u0633\u0623\u0644\u062A', '\u0633\u0623\u0644\u062A', '\u0648\u0633\u0645\u0639\u062A', '\u0633\u0645\u0639\u062A', '\u0648\u0639\u0646 ', '\u0639\u0646 \u0627\u0628\u0646'];
 const IMAM_KEEP = ['\u0648\u0633\u0623\u0644\u062A', '\u0633\u0623\u0644\u062A', '\u0648\u0633\u0645\u0639\u062A', '\u0633\u0645\u0639\u062A', '\u0642\u0627\u0644 \u0639\u0644\u064A', '\u0642\u0627\u0644 \u0645\u062D\u0645\u062F', '\u0642\u0627\u0644 \u064A\u062D\u064A\u064A', '\u0642\u0627\u0644 \u0623\u062D\u0645\u062F', '\u0642\u0627\u0644 \u0625\u0633\u062D\u0642', '\u0642\u0627\u0644 \u0627\u0628\u0648 \u0639\u0628\u062F \u0627\u0644\u0644\u0647'];
 function imamNorm(t) {
   const out = [], mp = [];
@@ -121,22 +122,30 @@ function imamNorm(t) {
 }
 function imamRanges(t) {
   const nm = imamNorm(t), n = nm[0], mp = nm[1], rs = [];
-  IMAM_RE.lastIndex = 0;
-  let m;
-  while ((m = IMAM_RE.exec(n))) {
-    let end = -1;
-    for (let k = m.index + m[0].length; k < n.length; k++) if (IMAM_STOP.indexOf(n[k]) !== -1) { end = k + 1; break; }
-    if (end < 0) end = n.length;
-    // كلام الإمام اللي مش حكم (سألت/سمعت/قال فلان) بيفضل معروض
-    const seg = n.slice(m.index, end);
-    let cut = -1;
-    IMAM_KEEP.forEach((w) => { const k = seg.indexOf(w, 12); if (k > 0 && (cut < 0 || k < cut)) cut = k; });
-    if (cut > 0) end = m.index + cut;
-    if (!GRADE_RE.test(n.slice(m.index, end))) continue;
-    const a = mp[m.index], b = end - 1 < mp.length ? mp[end - 1] + 1 : t.length;
+  const GR = new RegExp(GRADE_RE.source, 'g');
+  let g;
+  while ((g = GR.exec(n))) {
+    // جملة الحكم بس: من آخر «قال أبو عيسى/داود/ابن ماجه» قبل العبارة، لنهاية عبارة الحكم
+    let st = -1, m;
+    IMAM_RE.lastIndex = 0;
+    while ((m = IMAM_RE.exec(n)) && m.index < g.index) st = m.index;
+    if (st < 0) continue;
+    const between = n.slice(st, g.index);
+    if (IMAM_STOP.indexOf('.') >= 0 && between.indexOf('.') >= 0) continue;
+    let e = g.index + g[0].length;
+    // بنكمّل شوية مؤهلات حكم وبنسيب أي محتوى جديد (وفي الباب، رواية تانية، قال فلان…)
+    const tail = n.slice(e, e + 120);
+    let cut = tail.length;
+    IMAM_BREAK.forEach((w) => { const k = tail.indexOf(w); if (k >= 0 && k < cut) cut = k; });
+    for (let k = 0; k < tail.length; k++) if (IMAM_STOP.indexOf(tail[k]) !== -1) { if (k < cut) cut = k + 1; break; }
+    e += cut;
+    const a = mp[st], b = e - 1 < mp.length ? mp[e - 1] + 1 : t.length;
     if (b > a) rs.push([a, b]);
   }
-  return rs;
+  rs.sort((x, y) => x[0] - y[0]);
+  const out = [];
+  rs.forEach(([a, b]) => { const last = out[out.length - 1]; if (last && a <= last[1]) last[1] = Math.max(last[1], b); else out.push([a, b]); });
+  return out;
 }
 // بيرجّع [النص المنضّف, خريطة المواضع] — المسافات بتتلم بعد الحجب ومفيش سطر فاضي.
 function imamStrip(t) {
