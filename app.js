@@ -130,6 +130,7 @@ function renderRow(i, from, to) {
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
 let rows = [], idx = [], sidx = [], bits = null, nbytes = 0, HID = new Set(), ALIAS = {};
+let STORE_OK = false, bitsDirty = false; // لا كتابة على التخزين قبل اكتمال كل البيانات
 let GRP = [], gOf = [];
 let sel = new Set(), persisted = false;
 const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
@@ -153,6 +154,7 @@ function readCode(code) {
   return o;
 }
 function save() {
+  if (!STORE_OK) return;
   try { localStorage.setItem(KEY, encode()); $('psave').textContent = 'محفوظ على الجهاز.'; }
   catch (e) { $('psave').textContent = 'تعذّر الحفظ على الجهاز: ' + e.message; }
 }
@@ -720,6 +722,18 @@ $('browseView').addEventListener('click', (e) => {
 
 // ---- قوائمي: user-named lists (localStorage, items = [rowIndex, text fingerprint]) ----
 const LKEY = 'sahih.lists.v1';
+const OKEY = 'sahih.orphans.v1'; // مدخلات مش لاقية صفها في البيانات الحالية: تتحفظ هنا بدل ما تتمسح
+function keepOrphan(kind, item) {
+  try {
+    let o = null; try { o = JSON.parse(localStorage.getItem(OKEY) || 'null'); } catch (e) {}
+    if (!o || typeof o !== 'object') o = { v: 1, lists: [], notes: [] };
+    if (!Array.isArray(o.lists)) o.lists = [];
+    if (!Array.isArray(o.notes)) o.notes = [];
+    const arr = o[kind]; if (!arr || arr.length > 2000) return;
+    arr.push(item);
+    localStorage.setItem(OKEY, JSON.stringify(o));
+  } catch (e) {}
+}
 let LISTS = [], lv = '', lpg = 0, curI = -1;
 const fpr = (i) => idx[i].slice(0, 40);
 // ---- merged cards: exact-wording duplicates (same normalized letters, ة kept distinct) collapse into one card ----
@@ -746,6 +760,7 @@ const gRead = (i) => { const g = gOf[i]; return g >= 0 ? GRP[g].rows.some((r) =>
 function gToggle(i) {
   const g = gOf[i], on = !gRead(i), rs = g >= 0 ? GRP[g].rows : [i];
   rs.forEach((r) => { if (on) bits[r >> 3] |= 1 << (r & 7); else bits[r >> 3] &= ~(1 << (r & 7)); });
+  bitsDirty = true;
   return on;
 }
 const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r="0.6" fill="currentColor"/></svg>';
@@ -788,7 +803,7 @@ function loadLists() {
       if (idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
       if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
       const ai = aliasOf(f, i);
-      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; } else changed = true;
+      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; } else { changed = true; keepOrphan('lists', it); }
     });
     l.items = out;
   });
@@ -797,6 +812,7 @@ function loadLists() {
   if (changed || rcL) saveLists();
 }
 function saveLists() {
+  if (!STORE_OK) return false;
   try { localStorage.setItem(LKEY, JSON.stringify({ v: 1, lists: LISTS })); return true; }
   catch (e) { alert('تعذّر حفظ القوائم على الجهاز: ' + e.message); return false; }
 }
@@ -909,11 +925,13 @@ function loadNotes() {
     const ai = aliasOf(f, i);
     if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
     else if (ai !== undefined && idx[ai] !== undefined) NOTES.push([ai, fpr(ai), n[2]]);
+    else keepOrphan('notes', n);
   });
   const rcN = remapAll();
   if (changed || rcN) saveNotes();
 }
 function saveNotes() {
+  if (!STORE_OK) return false;
   try { localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes: NOTES })); return true; }
   catch (e) { alert('تعذّر حفظ الخواطر على الجهاز: ' + e.message); return false; }
 }
@@ -1173,8 +1191,9 @@ function init(data) {
   buildGroups();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
-  bits = decode(saved);
-  loadLists(); loadNotes();
+  bits = bitsDirty ? bits : decode(saved);
+  const full = !TOTAL || rows.length >= TOTAL;
+  if (full) { STORE_OK = true; loadLists(); loadNotes(); if (bitsDirty) save(); }
   const prg = TOTAL && rows.length < TOTAL ? ' · بيجهّز ' + ar(Math.round((rows.length * 100) / TOTAL)) + '٪' : '';
   $('fact').textContent = ar(GRP.length) + ' بطاقة · ' + ar(rows.length - HID.size) + ' حديثًا' + prg;
   $('progress').hidden = false;
@@ -1232,7 +1251,7 @@ $('list').addEventListener('click', (e) => {
 $('restoreBtn').addEventListener('click', () => {
   const nb = readCode($('restoreText').value);
   if (!nb) { $('restoreMsg').textContent = 'الكود ناقص أو غير صحيح، والقراءة لم تتغير'; return; }
-  bits = nb; save(); renderProgress(); search();
+  bits = nb; bitsDirty = true; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 loadParts((part) => init(part), (full) => init(full)).catch(() => loadData().then(init)).catch((er) => {
