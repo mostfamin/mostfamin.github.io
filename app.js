@@ -516,7 +516,7 @@ function setMode(m) {
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
 }
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
-let NARR = null, NG = [], npg = 0, nch = -1, NCH = [];
+let NARR = null, NG = [], npg = 0, nch = -1, NCH = [], NSEL = -1;
 const OK_ORDER = 'sahih.narr.order.v1';
 let UORD = {};
 try { UORD = JSON.parse(localStorage.getItem(OK_ORDER) || '{}') || {}; } catch (e) { UORD = {}; }
@@ -736,7 +736,6 @@ function narrCard(c, n, gi) {
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep) +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
-    (gi !== undefined ? '<button type="button" class="mvb" data-mvup="' + gi + '" aria-label="قدّم الحديث" title="قدّم">▲</button><button type="button" class="mvb" data-mvdn="' + gi + '" aria-label="أخّر الحديث" title="أخّر">▼</button>' : '') +
     '</div></div></div>';
 }
 function gSetMany(list) {
@@ -828,8 +827,84 @@ function nrange(k) {
   const c = NCH[k];
   return [c.i, c.i + c.n];
 }
+// ---- وضع الترتيب: تحديد حديث + تبديل حديثين متجاورين بدون قفز الصفحة ----
+function ordArts() { return Array.from($('browseView').querySelectorAll('article.ngrp')); }
+function selectG(gi) {
+  NSEL = (gi === NSEL ? -1 : gi);
+  ordArts().forEach((a) => a.classList.toggle('sel', +a.dataset.gi === NSEL));
+  updBar();
+}
+function updBar() {
+  const bar = $('browseView').querySelector('#ordbar');
+  if (!bar) return;
+  const ids = chIds(nch), pos = NSEL >= 0 ? ids.indexOf(NSEL) + 1 : 0;
+  const nm = bar.querySelector('.onum');
+  if (nm) nm.textContent = pos ? 'الحديث ' + pos.toLocaleString('ar-EG', { useGrouping: false }) + ' من ' + ar(ids.length) : 'اضغط حديثًا لتحديده';
+  bar.querySelectorAll('.ob').forEach((b) => { b.disabled = !pos; });
+}
+function syncPageOrd() {
+  const ids = chIds(nch), start = npg * NPAGE;
+  ordArts().forEach((a, i) => {
+    ids[start + i] = +a.dataset.gi;
+    const nm = a.querySelector('.ngn');
+    if (nm) nm.textContent = (start + i + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.';
+  });
+  UORD[nch] = ids; ordSave(); updBar();
+}
+function flipY(el, dy) {
+  if (!dy) return;
+  el.style.transition = 'none'; el.style.transform = 'translateY(' + dy + 'px)';
+  requestAnimationFrame(() => {
+    el.style.transition = 'transform .2s cubic-bezier(.2,.7,.3,1)';
+    el.style.transform = '';
+    el.addEventListener('transitionend', () => { el.style.transition = ''; }, { once: true });
+  });
+}
+function sepBetween(a, b) {
+  const nx = a.nextElementSibling;
+  if (nx && nx.classList && nx.classList.contains('mvsep') && nx.nextElementSibling === b) return nx;
+  return null;
+}
+function swapPair(a, b) {
+  if (!a || !b || !a.parentNode || a.parentNode !== b.parentNode) return;
+  const p = a.parentNode, sep = sepBetween(a, b);
+  const rA = a.getBoundingClientRect(), rB = b.getBoundingClientRect();
+  const ref = b.nextElementSibling, refTop = ref ? ref.getBoundingClientRect().top : null;
+  p.insertBefore(b, a);
+  if (sep && sep.parentNode === p) p.insertBefore(sep, a);
+  const nA = a.getBoundingClientRect(), nB = b.getBoundingClientRect();
+  flipY(a, rA.top - nA.top); flipY(b, rB.top - nB.top);
+  syncPageOrd();
+  if (rA.top < 0 && ref && refTop !== null) {
+    const d = ref.getBoundingClientRect().top - refTop;
+    if (Math.abs(d) > 0.5) window.scrollBy(0, d);
+  }
+}
+function swapNeighbours(btn) {
+  const sep = btn.closest('.mvsep'); if (!sep) return;
+  const a = sep.previousElementSibling, b = sep.nextElementSibling;
+  if (!a || !b || !a.classList.contains('ngrp') || !b.classList.contains('ngrp')) return;
+  swapPair(a, b);
+}
+function moveSel(dir) {
+  if (NSEL < 0 || nch < 0) return;
+  const ids = chIds(nch), at = ids.indexOf(NSEL), to = at + dir;
+  if (at < 0 || to < 0 || to >= ids.length) return;
+  const page = Math.floor(to / NPAGE);
+  if (page !== npg) {
+    npg = page; renderNarr();
+    const el = ordArts().find((a) => +a.dataset.gi === NSEL);
+    if (el) el.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const arts = ordArts();
+  const a = arts.find((x) => +x.dataset.gi === NSEL), b = arts.find((x) => +x.dataset.gi === ids[to]);
+  if (!a || !b) return;
+  swapPair(dir < 0 ? b : a, dir < 0 ? a : b);
+}
 function renderNarr() {
   const v = $('browseView');
+  document.body.classList.toggle('ord', nch >= 0);
   const total = NG.length;
   let h = '';
   if (nch === -1) {
@@ -857,10 +932,16 @@ function renderNarr() {
     '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + (moved ? ' · ترتيبك محفوظ' : '') + '</p>' +
     '<div class="nbar"><button type="button" class="chip" data-act="expord" data-k="' + nch + '">تصدير ترتيبي</button>' +
     (moved ? '<button type="button" class="chip" data-act="resord" data-k="' + nch + '">إرجاع الترتيب الأصلي</button>' : '') + '</div>';
-  ids.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach((gi, k) => {
+  const page = ids.slice(npg * NPAGE, (npg + 1) * NPAGE);
+  page.forEach((gi, k) => {
     const [ch, cards] = NG[gi];
-    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0, gi)).join('') + '</article>';
+    h += '<article class="ngrp' + (gi === NSEL ? ' sel' : '') + '" data-gi="' + gi + '"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0, gi)).join('') + '</article>';
+    if (k < page.length - 1) h += '<div class="mvsep"><button type="button" class="mvsw" aria-label="بدّل الحديثين المتجاورين" title="بدّل الحديثين"><span>▲</span><span>▼</span></button></div>';
   });
+  const selPos = NSEL >= 0 ? ids.indexOf(NSEL) + 1 : 0;
+  h += '<div id="ordbar"><button type="button" class="ob" data-ord="up" aria-label="حرّك الحديث المختار لأعلى"' + (selPos ? '' : ' disabled') + '>▲</button>' +
+    '<span class="onum">' + (selPos ? 'الحديث ' + selPos.toLocaleString('ar-EG', { useGrouping: false }) + ' من ' + ar(ids.length) : 'اضغط حديثًا لتحديده') + '</span>' +
+    '<button type="button" class="ob" data-ord="dn" aria-label="حرّك الحديث المختار لأسفل"' + (selPos ? '' : ' disabled') + '>▼</button></div>';
   h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
     '<label class="pj"><span class="muted">صفحة</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="رقم الصفحة، اكتب الرقم واضغط Enter" value="' + (npg + 1) + '"><span class="muted">من ' + ar(np) + '</span></label>' +
     (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">التالي ›</button>' : '<span></span>') + '</div>';
@@ -880,25 +961,19 @@ $('tabB').addEventListener('click', () => setMode('b'));
 $('tabT').addEventListener('click', () => setMode('t'));
 $('tabL').addEventListener('click', () => setMode('l'));
 $('browseView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t) return;
+  const t = e.target.closest('button');
+  if (!t) { const a = e.target.closest('article.ngrp'); if (a && nch >= 0) { selectG(+a.dataset.gi); return; } return; }
   if (t.classList.contains('nb') || t.classList.contains('lb') || t.classList.contains('rb') || t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.classList.contains('rd')) {
     const on = t.dataset.x ? gSetMany(t.dataset.x.split(',').map(Number)) : gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
   }
   if (t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
-  if (t.dataset.mvup || t.dataset.mvdn) {
-    const gi = +(t.dataset.mvup || t.dataset.mvdn), up = !!t.dataset.mvup;
-    const ids = chIds(nch), at = ids.indexOf(gi), to = up ? at - 1 : at + 1;
-    if (at < 0 || to < 0 || to >= ids.length) return;
-    ids[at] = ids[to]; ids[to] = gi; UORD[nch] = ids; ordSave(); renderNarr();
-    const b = document.querySelector('[data-' + (up ? 'mvup' : 'mvdn') + '="' + gi + '"]');
-    if (b) { b.scrollIntoView({ block: 'center' }); }
-    return;
-  }
+  if (t.classList.contains('mvsw')) { swapNeighbours(t); return; }
+  if (t.dataset.ord) { moveSel(t.dataset.ord === 'up' ? -1 : 1); return; }
   if (t.dataset.act === 'expord') { exportOrder(); return; }
   if (t.dataset.act === 'resord') { delete UORD[nch]; ordSave(); renderNarr(); return; }
-  if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; renderNarr(); window.scrollTo(0, 0); return; }
+  if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; NSEL = -1; renderNarr(); window.scrollTo(0, 0); return; }
   if (t.dataset.part) { printPart(+t.dataset.part); return; }
   if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
   else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
