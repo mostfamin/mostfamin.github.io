@@ -291,6 +291,7 @@ html.dark .nbar .chip.on{background:#2f7f73;border-color:#2f7f73}
 #printRoot .pcv5{font-size:9.5pt;margin:0;color:#666}
 #printRoot .pix{display:flex;justify-content:space-between;gap:6mm;border-bottom:.2mm dotted #bbb;padding:1.6mm 0;font-size:10.5pt}
 #printRoot .pixp{color:#1b5e3b;font-weight:700}
+#printRoot .pixnote{font-size:9pt;color:#7a4b00;background:#fff8e6;border:.2mm solid #ecd9a8;border-radius:1mm;padding:2mm 3mm;margin:0 0 4mm}
 
 @media print{
   @page{size:A4;margin:0}

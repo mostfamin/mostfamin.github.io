@@ -1177,7 +1177,23 @@ $('browseView').addEventListener('click', (e) => {
   if (t.dataset.act === 'ordsave') { ordSave(); prToast('اتحفظ ترتيب الباب'); setTimeout(prHide, 1800); return; }
   if (t.dataset.act === 'resord') { delete UORD[nch]; ordSave(); renderNarr(); return; }
   if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; NSEL = -1; renderNarr(); window.scrollTo(0, 0); return; }
-  if (t.dataset.part) { printPart(+t.dataset.part); return; }
+  if (t.dataset.part) {
+    const pi = +t.dataset.part;
+    if (prIdxLoad()) { printPart(pi, true); return; }
+    if (t.dataset.busy) return;
+    t.dataset.busy = '1';
+    const label = t.innerHTML;
+    t.disabled = true;
+    const nm = t.querySelector('.sname');
+    if (nm) nm.textContent = 'بيجهز الفهرس…'; else t.textContent = 'بيجهز الفهرس…';
+    prToast('بيجهز فهرس الكتاب… ثواني ويبدأ الطباعة');
+    prIdxEnsure().then((ok) => {
+      t.disabled = false; t.dataset.busy = '';
+      t.innerHTML = label;
+      printPart(pi, ok);
+    });
+    return;
+  }
   if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
   else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
   else {
@@ -2032,9 +2048,19 @@ async function prIdxBuild() {
   prIdxSave(sig, map, true);
   prIdxRunning = false;
 }
+let prIdxP = null;
+function prIdxEnsure() {
+  if (prIdxLoad()) return Promise.resolve(true);
+  if (prIdxP) return prIdxP;
+  prIdxP = (async () => {
+    try { await prIdxBuild(); } catch (e) {}
+    return !!prIdxLoad();
+  })();
+  return prIdxP;
+}
 function prIdxStart() {
   if (!NARR || !NG.length || prIdxLoad() || prIdxRunning) return;
-  const go = () => { setTimeout(() => { prIdxBuild().catch(() => { prIdxRunning = false; }); }, 800); };
+  const go = () => { setTimeout(() => { prIdxEnsure(); }, 800); };
   if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2000);
 }
 function prFill(root, blocks, head) {
@@ -2117,7 +2143,7 @@ function exportOrder() {
   prToast('اتصدّر ترتيب ' + ar(out.chapters.length) + ' بابًا في ملف narr-order.json');
   setTimeout(prHide, 2600);
 }
-function printPart(p) {
+function printPart(p, idxOk) {
   const seq = ordAll(), total = seq.length, a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE), root = prRoot();
   const idx = []; let cur = -1, from = a;
   for (let i = a; i < z; i++) {
@@ -2146,13 +2172,15 @@ function printPart(p) {
     if (ch !== lastCh) { allCh.push([ch, i]); lastCh = ch; }
   }
   const cmap = prIdxLoad();
-  const mkIdx = (withPages, off) => allCh.map(([ch, i]) => {
+  const idxMissing = !cmap;
+  const mkIdx = (withPages, off) => (idxNote ? [idxNote] : []).concat(allCh.map(([ch, i]) => {
     const here = Math.floor(i / PARTSIZE) + 1 === p + 1;
     const c = cmap && cmap[NARR.chaps[ch]];
     const part = c ? c[0] : Math.floor(i / PARTSIZE) + 1;
     const pg = withPages ? (here ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : (c ? ar(c[1]) : '')) : '';
     return '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + esc('الجزء ' + ar(part)) + (here ? ' · من ' + ar(i - p * PARTSIZE + 1) : '') + '</span><span class="pixp">' + pg + '</span></div>';
-  });
+  }));
+  const idxNote = idxMissing ? '<div class="pixnote">أرقام صفحات باقي الأجزاء مش متاحة دلوقتي (حساب الفهرس ما خلصش). أرقام الأبواب في الجزء ده مظبوطة.</div>' : '';
   const nIdx = prFill(iroot, mkIdx(false, 0), '<span>صحيح الكتب الستة</span><span></span>');
   const offset = 1 + nIdx;
   prFill(iroot, mkIdx(true, offset), '<span>صحيح الكتب الستة</span><span></span>');
