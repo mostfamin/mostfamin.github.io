@@ -517,6 +517,17 @@ function setMode(m) {
 }
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
 let NARR = null, NG = [], npg = 0, nch = -1, NCH = [];
+const OK_ORDER = 'sahih.narr.order.v1';
+let UORD = {};
+try { UORD = JSON.parse(localStorage.getItem(OK_ORDER) || '{}') || {}; } catch (e) { UORD = {}; }
+const ordSave = () => { try { localStorage.setItem(OK_ORDER, JSON.stringify(UORD)); } catch (e) {} };
+function chIds(k) {
+  const c = NCH[k]; if (!c) return [];
+  const a = c.i, z = c.i + c.n, o = UORD[k];
+  if (o && o.length === z - a && o.every((x) => x >= a && x < z)) return o.slice();
+  const r = []; for (let i = a; i < z; i++) r.push(i); return r;
+}
+function ordAll() { const out = []; for (let k = 0; k < NCH.length; k++) out.push.apply(out, chIds(k)); return out; }
 const NPAGE = 50;
 const PARTSIZE = 1000;
 const NFILL = new Set('ان انه انها قال قالت يقول يقولون سمعت سمع و ثم فقال لنا'.split(' '));
@@ -720,11 +731,13 @@ function isnadCut(t) {
 const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
 const shortBook = (n) => n.replace(/^صحيح /, '');
 function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
-function narrCard(c, n) {
+function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep) +
-    '</p><div class="foot2"><p class="book">' + esc(c.label) + '</p><div class="acts">' + lbBtn(rep) +
-    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></div>';
+    ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
+    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
+    (gi !== undefined ? '<button type="button" class="mvb" data-mvup="' + gi + '" aria-label="قدّم الحديث" title="قدّم">▲</button><button type="button" class="mvb" data-mvdn="' + gi + '" aria-label="أخّر الحديث" title="أخّر">▼</button>' : '') +
+    '</div></div></div>';
 }
 function gSetMany(list) {
   const on = !list.some((r) => gRead(r));
@@ -787,14 +800,17 @@ function renderNarr() {
     h += '</ol>';
     v.innerHTML = h; decorNotes(v); return;
   }
-  const c = NCH[nch], [a, z] = nrange(nch), list = z - a, np = Math.max(1, Math.ceil(list / NPAGE));
+  const c = NCH[nch], [a, z] = nrange(nch), ids = chIds(nch), list = ids.length, np = Math.max(1, Math.ceil(list / NPAGE));
   if (npg >= np) npg = np - 1;
   if (npg < 0) npg = 0;
+  const moved = !!UORD[nch];
   h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">' + esc(NARR.chaps[c.ch]) + '</h2>' +
-    '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>' +
-    '<div class="nbar"><button type="button" class="chip on" data-act="prib" data-k="' + nch + '">طباعة الباب PDF</button></div>';
-  NG.slice(a + npg * NPAGE, a + (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
-    h += '<article class="ngrp"><p class="ngn">' + (a + npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
+    '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + (moved ? ' · ترتيبك محفوظ' : '') + '</p>' +
+    '<div class="nbar"><button type="button" class="chip" data-act="expord" data-k="' + nch + '">تصدير ترتيبي</button>' +
+    (moved ? '<button type="button" class="chip" data-act="resord" data-k="' + nch + '">إرجاع الترتيب الأصلي</button>' : '') + '</div>';
+  ids.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach((gi, k) => {
+    const [ch, cards] = NG[gi];
+    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0, gi)).join('') + '</article>';
   });
   h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
     '<label class="pj"><span class="muted">صفحة</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="رقم الصفحة، اكتب الرقم واضغط Enter" value="' + (npg + 1) + '"><span class="muted">من ' + ar(np) + '</span></label>' +
@@ -822,6 +838,17 @@ $('browseView').addEventListener('click', (e) => {
     t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
   }
   if (t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
+  if (t.dataset.mvup || t.dataset.mvdn) {
+    const gi = +(t.dataset.mvup || t.dataset.mvdn), up = !!t.dataset.mvup;
+    const ids = chIds(nch), at = ids.indexOf(gi), to = up ? at - 1 : at + 1;
+    if (at < 0 || to < 0 || to >= ids.length) return;
+    ids[at] = ids[to]; ids[to] = gi; UORD[nch] = ids; ordSave(); renderNarr();
+    const b = document.querySelector('[data-' + (up ? 'mvup' : 'mvdn') + '="' + gi + '"]');
+    if (b) { b.scrollIntoView({ block: 'center' }); }
+    return;
+  }
+  if (t.dataset.act === 'expord') { exportOrder(); return; }
+  if (t.dataset.act === 'resord') { delete UORD[nch]; ordSave(); renderNarr(); return; }
   if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; renderNarr(); window.scrollTo(0, 0); return; }
   if (t.dataset.part) { printPart(+t.dataset.part); return; }
   if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
@@ -831,7 +858,6 @@ $('browseView').addEventListener('click', (e) => {
     if (a === 'nprev') npg--; else if (a === 'nnext') npg++;
     else if (a === 'nlist') { nch = -1; npg = 0; }
     else if (a === 'pall') { nch = -2; npg = 0; }
-    else if (a === 'prib') { printChapter(+t.dataset.k); return; }
     else if (a === 'books') bk = -1; else if (a === 'secs') sc = -1;
     else if (a === 'prev') pg--; else if (a === 'next') pg++;
     else if (a === 'prevsec') { sc--; pg = 0; } else if (a === 'nextsec') { sc++; pg = 0; }
@@ -1557,7 +1583,7 @@ function prRun(root, label) {
   }, 80);
 }
 function prCard(gi, c, chName) {
-  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + renderRow(c.r) + '</p><p class="pbook">' + esc(c.label) + '</p></div>';
+  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + renderRow(c.r) + ' <span class="ptakh">' + esc(c.label) + '</span></p></div>';
 }
 function prHeads(root, left, fixed) {
   root.querySelectorAll('.pp').forEach((pg) => {
@@ -1573,30 +1599,26 @@ function prCover(title, sub, mid, low, note) {
     '<p class="pcv1">' + esc(title) + '</p><p class="pcv2">' + esc(sub) + '</p>' +
     '<p class="pcv3">' + esc(mid) + '</p><p class="pcv4">' + esc(low) + '</p><p class="pcv5">' + esc(note) + '</p></div></section>';
 }
-function printChapter(k) {
-  const c = NCH[k], ab = nrange(k), a = ab[0], z = ab[1], root = prRoot();
-  const blocks = [];
-  for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[i][1][0], NARR.chaps[c.ch]));
-  root.innerHTML = prCover('صحيح الكتب الستة', 'البخاري · مسلم · أبو داود · الترمذي · النسائي · ابن ماجه', 'كتاب ' + NARR.chaps[c.ch], 'من الحديث ' + ar(a + 1) + ' إلى الحديث ' + ar(z), ar(z - a) + ' حديثًا بكل رواياتها');
-  const croot = document.createElement('div'); root.appendChild(croot);
-  prFill(croot, blocks, '');
-  prHeads(croot, 'صحيح الكتب الستة', NARR.chaps[c.ch]);
-  const all = root.querySelectorAll('.pp');
-  all.forEach((pg, i) => { const f = pg.querySelector('.pf'); if (f) f.innerHTML = '<span>' + esc('كتاب ' + NARR.chaps[c.ch]) + '</span><span>' + ar(i + 1) + ' / ' + ar(all.length) + '</span>'; });
-  all.forEach((pg, i) => { if (i) { pg.style.pageBreakBefore = 'always'; pg.style.breakBefore = 'always'; } });
-  prToast('بيجهّز الطباعة… ' + ar(all.length) + ' صفحة.');
-  setTimeout(() => {
-    const done = () => { prHide(); document.removeEventListener('afterprint', done); };
-    document.addEventListener('afterprint', done);
-    window.print();
-    setTimeout(() => { prHide(); }, 1500);
-  }, 80);
+function exportOrder() {
+  const out = { v: 1, book: 'صحيح الكتب الستة', at: new Date().toISOString().slice(0, 19), chapters: [] };
+  Object.keys(UORD).forEach((k) => {
+    const c = NCH[+k]; if (!c) return;
+    const ids = chIds(+k);
+    out.chapters.push({ ch: c.ch, name: NARR.chaps[c.ch], rows: ids.map((gi) => NG[gi][1][0]) });
+  });
+  if (!out.chapters.length) { prToast('ما فيش ترتيب محفوظ لسه. حرّك حديثًا فوق أو تحت الأول.'); setTimeout(prHide, 2600); return; }
+  const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+  const u = URL.createObjectURL(blob), a2 = document.createElement('a');
+  a2.href = u; a2.download = 'narr-order.json'; document.body.appendChild(a2); a2.click(); a2.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 4000);
+  prToast('اتصدّر ترتيب ' + ar(out.chapters.length) + ' بابًا في ملف narr-order.json');
+  setTimeout(prHide, 2600);
 }
 function printPart(p) {
-  const total = NG.length, a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE), root = prRoot();
+  const seq = ordAll(), total = seq.length, a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE), root = prRoot();
   const idx = []; let cur = -1, from = a;
   for (let i = a; i < z; i++) {
-    const ch = NG[i][0];
+    const ch = NG[seq[i]][0];
     if (ch !== cur) { if (cur >= 0) idx.push([cur, from + 1, i]); cur = ch; from = i; }
   }
   if (cur >= 0) idx.push([cur, from + 1, z]);
@@ -1604,7 +1626,7 @@ function printPart(p) {
   const iroot = document.createElement('div'); root.appendChild(iroot);
   const croot = document.createElement('div'); root.appendChild(croot);
   const blocks = [];
-  for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[i][1][0], NARR.chaps[NG[i][0]]));
+  for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[seq[i]][1][0], NARR.chaps[NG[seq[i]][0]]));
   prFill(croot, blocks, '');
   prHeads(croot, 'صحيح الكتب الستة');
   const cpages = Array.from(croot.querySelectorAll('.pp'));

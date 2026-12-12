@@ -311,3 +311,17 @@ html.dark .nbar .chip.on{background:#2f7f73;border-color:#2f7f73}
 #printRoot .pixn{flex:1}
 #printRoot .pixr{color:#444;font-variant-numeric:tabular-nums}
 #printRoot .pixp{color:#1b5e3b;font-weight:700;min-width:14mm;text-align:left}
+
+/* ---- التخريج على نفس السطر + تقليل الفراغ بين البطاقات + أزرار الترتيب ---- */
+.nrw .matn{margin:0 0 2px}
+.nrw .takh{color:#1b5e3b;font-size:.8em;font-weight:400;white-space:nowrap;margin-inline-start:.3em}
+html.dark .nrw .takh{color:#7fc9a8}
+.ngrp{margin:5px 0;padding:2px 8px 4px;border-radius:10px}
+.ngrp .card{padding:3px 0}
+.ngrp .ngn{margin:2px 0 0;font-size:.9rem}
+.nrw .foot2{margin-top:0;padding-top:0;min-height:0}
+.nrw .acts{gap:4px}
+.mvb{width:32px;height:32px;min-height:0;padding:0;border:1px solid rgba(128,128,128,.35);border-radius:8px;background:transparent;color:var(--ink2);font-size:11px;line-height:1;display:grid;place-items:center;cursor:pointer}
+.mvb:active{background:rgba(47,127,115,.12)}
+#printRoot .ptakh{color:#1b5e3b;font-size:9pt;white-space:nowrap}
+#printRoot .pc{margin:0 0 2.5mm}
