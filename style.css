@@ -340,3 +340,5 @@ body.ord{padding-bottom:120px}
 
 body.ord .totop{bottom:104px}
 body.ord.barhide .totop{bottom:104px}
+
+article.card.sel{outline:2px solid var(--teal,#2f7f73);outline-offset:3px;border-radius:14px;background:rgba(47,127,115,.07);transition:background .2s}

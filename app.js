@@ -874,7 +874,6 @@ function swapPair(a, b) {
   if (sep && sep.parentNode === p) p.insertBefore(sep, a);
   const nA = a.getBoundingClientRect(), nB = b.getBoundingClientRect();
   flipY(a, rA.top - nA.top); flipY(b, rB.top - nB.top);
-  syncPageOrd();
   if (rA.top < 0 && ref && refTop !== null) {
     const d = ref.getBoundingClientRect().top - refTop;
     if (Math.abs(d) > 0.5) window.scrollBy(0, d);
@@ -884,7 +883,7 @@ function swapNeighbours(btn) {
   const sep = btn.closest('.mvsep'); if (!sep) return;
   const a = sep.previousElementSibling, b = sep.nextElementSibling;
   if (!a || !b || !a.classList.contains('ngrp') || !b.classList.contains('ngrp')) return;
-  swapPair(a, b);
+  swapPair(a, b); syncPageOrd();
 }
 function moveSel(dir) {
   if (NSEL < 0 || nch < 0) return;
@@ -900,7 +899,7 @@ function moveSel(dir) {
   const arts = ordArts();
   const a = arts.find((x) => +x.dataset.gi === NSEL), b = arts.find((x) => +x.dataset.gi === ids[to]);
   if (!a || !b) return;
-  swapPair(dir < 0 ? b : a, dir < 0 ? a : b);
+  swapPair(dir < 0 ? b : a, dir < 0 ? a : b); syncPageOrd();
 }
 function renderNarr() {
   const v = $('browseView');
@@ -1003,7 +1002,7 @@ function keepOrphan(kind, item) {
     localStorage.setItem(OKEY, JSON.stringify(o));
   } catch (e) {}
 }
-let LISTS = [], lv = '', lpg = 0, curI = -1;
+let LISTS = [], lv = '', lpg = 0, curI = -1, LSEL = -1;
 const fpr = (i) => idx[i].slice(0, 40);
 // ---- merged cards: exact-wording duplicates (same normalized letters, ة kept distinct) collapse into one card ----
 function mnorm(s) { return nz(s, true); }
@@ -1034,9 +1033,9 @@ function gToggle(i) {
 }
 const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r="0.6" fill="currentColor"/></svg>';
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
-function cardHTML(i, num, extra, loc, mv) {
+function cardHTML(i, num, extra, loc, mv, gi) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + (mv ? ' mv' : '') + '">' + (mv ? '<button type="button" class="dg" data-drag="1" aria-label="اسحب لتغيير ترتيب الحديث" title="اسحب لتغيير الترتيب">' + GRIP + '</button>' : '') + '<p class="matn">' + (mv ? '<button type="button" class="num nbtn" data-mv="1" aria-label="غيّر رقم ترتيب الحديث" title="اضغط واكتب رقم الموضع الجديد">' + num + '.</button> ' : '<span class="num">' + num + '. </span>') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -1380,8 +1379,60 @@ document.addEventListener('click', (e) => {
 
 function b64e(s) { return btoa(unescape(encodeURIComponent(s))); }
 function b64d(s) { return decodeURIComponent(escape(atob(s))); }
+function lArts() { return Array.from($('listsView').querySelectorAll('article.card[data-gi]')); }
+function lItems() {
+  const l = findList(lv); if (!l) return [];
+  const seen = new Set(), out = [];
+  visItems(l).forEach((it) => { const r = repOf(it[0]); if (!seen.has(r)) { seen.add(r); out.push([r, it[1]]); } });
+  return out;
+}
+function lUpdBar() {
+  const bar = $('listsView').querySelector('#ordbar'); if (!bar) return;
+  const items = lItems(), pos = LSEL >= 0 ? items.findIndex((x) => x[0] === LSEL) + 1 : 0;
+  const nm = bar.querySelector('.onum');
+  if (nm) nm.textContent = pos ? 'الحديث ' + ar(pos) + ' من ' + ar(items.length) : 'اضغط حديثًا لتحديده';
+  bar.querySelectorAll('.ob').forEach((b) => { b.disabled = !pos; });
+}
+function lSelect(gi) {
+  LSEL = (gi === LSEL ? -1 : gi);
+  lArts().forEach((a) => a.classList.toggle('sel', +a.dataset.gi === LSEL));
+  lUpdBar();
+}
+function lSaveOrder() {
+  const l = findList(lv); if (!l) return;
+  const full = visOrder(l), start = lpg * PAGE, page = full.slice(start, start + PAGE);
+  const byRep = new Map(page.map((it) => [it[0], it]));
+  const seen = new Set(), ord = [];
+  lArts().forEach((a) => { const g = +a.dataset.gi; if (!seen.has(g)) { seen.add(g); ord.push(g); } });
+  const nw = ord.map((r) => byRep.get(r)).filter(Boolean);
+  page.forEach((it) => { if (!nw.some((x) => x[0] === it[0])) nw.push(it); });
+  if (nw.map((x) => x[0]).join(',') === page.map((x) => x[0]).join(',')) { lUpdBar(); return; }
+  undoOrd = snapOrder(l);
+  setVisOrder(l, full.slice(0, start).concat(nw, full.slice(start + PAGE)));
+  saveLists();
+  lArts().forEach((a, i) => { const nm = a.querySelector('.num'); if (nm) nm.textContent = ar(start + i + 1) + '.'; });
+  lUpdBar();
+}
+function lSwap(btn) {
+  const sep = btn.closest('.mvsep'); if (!sep) return;
+  const a = sep.previousElementSibling, b = sep.nextElementSibling;
+  if (!a || !b || !a.classList.contains('card') || !b.classList.contains('card')) return;
+  swapPair(a, b); lSaveOrder();
+}
+function lMove(dir) {
+  if (LSEL < 0) return;
+  const items = lItems(), at = items.findIndex((x) => x[0] === LSEL), to = at + dir;
+  if (at < 0 || to < 0 || to >= items.length) return;
+  const pg = Math.floor(to / PAGE);
+  if (pg !== lpg) { lpg = pg; renderLists(); const el = lArts().find((a) => +a.dataset.gi === LSEL); if (el) el.scrollIntoView({ block: 'center' }); return; }
+  const arts = lArts();
+  const a = arts.find((x) => +x.dataset.gi === LSEL), b = arts.find((x) => +x.dataset.gi === items[to][0]);
+  if (!a || !b) return;
+  swapPair(dir < 0 ? b : a, dir < 0 ? a : b); lSaveOrder();
+}
 function renderLists() {
-  const v = $('listsView'); let h = '';
+  const v = $('listsView');
+  document.body.classList.remove('ord'); let h = '';
   const l = lv && lv !== '#n' ? findList(lv) : null;
   if (lv === '#n') {
     const seenN = new Set(), ns = [];
@@ -1401,30 +1452,35 @@ function renderLists() {
       '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. إذا مُسحت بيانات التطبيق فالصقه هنا لاستعادة قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
       '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1: أو HL2:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
   } else {
+    document.body.classList.add('ord');
     const seenI = new Set(), items = [];
     visItems(l).forEach((it) => { const r = repOf(it[0]); if (!seenI.has(r)) { seenI.add(r); items.push([r, it[1]]); } });
     const pages = Math.max(1, Math.ceil(items.length / PAGE));
     if (lpg >= pages) lpg = pages - 1;
     const und = undoOrd && undoOrd.id === l.id;
     h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + 'بطاقة' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
-      (items.length > 1 ? '<p class="muted lhint">ترتيب يدوي: اسحب الحديث من المقبض ⠿ أو اضغط رقمه واكتب موضعه الجديد.</p>' : '') +
+      (items.length > 1 ? '<p class="muted lhint">ترتيب يدوي: اضغط الحديث لتحديده، وحرّكه بزر التبديل بينه وبين اللي بعده، أو من الشريط تحت.</p>' : '') +
       (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') +
       (und ? '<div class="lacts"><button type="button" class="chip on" data-act="undo">↩ تراجع عن الترتيب</button></div>' : '') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
-        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true); }).join('')
+        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true, i) + (n < Math.min(PAGE, items.length - lpg * PAGE) - 1 ? '<div class="mvsep"><button type="button" class="mvsw" aria-label="بدّل الحديثين المتجاورين" title="بدّل الحديثين"><span>▲</span><span>▼</span></button></div>' : ''); }).join('')
         : '<p class="note">القائمة فارغة. افتح أي حديث واضغط زر القائمة لإضافته هنا.</p>') +
-      '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
+      '</div>' + (items.length > 1 ? '<div id="ordbar"><button type="button" class="ob" data-ord="up" aria-label="حرّك الحديث المختار لأعلى"' + (LSEL >= 0 ? '' : ' disabled') + '>▲</button><span class="onum">' + (LSEL >= 0 ? 'الحديث ' + ar(items.findIndex(function(x){return x[0] === LSEL;}) + 1) + ' من ' + ar(items.length) : 'اضغط حديثًا لتحديده') + '</span><button type="button" class="ob" data-ord="dn" aria-label="حرّك الحديث المختار لأسفل"' + (LSEL >= 0 ? '' : ' disabled') + '>▼</button></div>' : '') + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
   v.innerHTML = h; decorNotes(v);
 }
 $('listsView').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb') || t.classList.contains('rb') || t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
+  const t = e.target.closest('button');
+  if (!t) { const a = e.target.closest('article.card[data-gi]'); if (a && lv) lSelect(+a.dataset.gi); return; }
+  if (t.classList.contains('mvsw')) { lSwap(t); return; }
+  if (t.dataset.ord) { lMove(t.dataset.ord === 'up' ? -1 : 1); return; }
+  if (t.classList.contains('lb') || t.classList.contains('nb') || t.classList.contains('rb') || t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.classList.contains('rd')) {
     const on = gToggle(+t.dataset.i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
     t.closest('.card').classList.toggle('read', on); save(); return;
   }
   if (t.dataset.mv) { mvPrompt(t); return; }
-  if (t.dataset.open) { lv = t.dataset.open; lpg = 0; renderLists(); window.scrollTo(0, 0); return; }
+  if (t.dataset.open) { lv = t.dataset.open; lpg = 0; LSEL = -1; renderLists(); window.scrollTo(0, 0); return; }
   if (t.dataset.rm) { const l = findList(lv); if (l) { l.items = l.items.filter((it) => repOf(it[0]) !== +t.dataset.rm); saveLists(); renderLists(); } return; }
   const a = t.dataset.act, l = findList(lv);
   if (a === 'lback') { lv = ''; renderLists(); window.scrollTo(0, 0); }
