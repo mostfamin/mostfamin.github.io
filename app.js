@@ -917,7 +917,7 @@ function dotEnd(html) {
   const vis = body.replace(/<[^>]*>/g, '').replace(/[\s\u200f\u200e]/g, '');
   const last = vis.slice(-1);
   if (!last) return html;
-  if ('.!?\u00BB\u061F'.indexOf(last) >= 0) return html;
+  if ('.!?\u061F'.indexOf(last) >= 0) return html;   // «» بتاخد نقطة بعدها
   return body + '.' + tail;
 }
 function narrStart(rep) {
@@ -1931,18 +1931,92 @@ function prPage(head) {
   p.innerHTML = '<div class="phead">' + (head || '') + '</div><div class="pbody"></div><div class="pf"></div>';
   return p;
 }
+function prFits(body) {
+  if (body.scrollHeight > body.clientHeight) return false;
+  const b = body.getBoundingClientRect(), last = body.lastElementChild;
+  if (last && last.getBoundingClientRect().bottom > b.bottom + 0.5) return false;
+  return true;
+}
+// نقطة في النص عند إزاحة حرفية
+function prTextPos(p, off) {
+  const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT, null);
+  let acc = 0, n;
+  while ((n = w.nextNode())) {
+    const l = n.data.length;
+    if (acc + l >= off) return { node: n, off: off - acc };
+    acc += l;
+  }
+  return null;
+}
+// أكبر بادئة من المتن بتدخل في الصفحة الحالية، وباقيها يروح لصفحة جديدة
+function prSplitTail(node, body) {
+  const p = node.querySelector('.pmatn');
+  if (!p) return null;
+  const br = body.getBoundingClientRect();
+  const lh = parseFloat(getComputedStyle(p).lineHeight) || 30;
+  const limit = br.bottom - lh;   // هامش أمان سطر كامل عشان ما يفضلش سطر مقطوع
+  const total = p.textContent.length;
+  if (!total) return null;
+  // آخر ارتفاع للبادئة [0, off) — أكبرد بادئة بتدخل في الصفحة
+  const bottomAt = (off) => {
+    const pos = prTextPos(p, off); if (!pos) return 1e9;
+    const r = document.createRange();
+    r.setStart(p, 0); r.setEnd(pos.node, pos.off);
+    const rects = r.getClientRects();
+    return rects.length ? rects[rects.length - 1].bottom : 1e9;
+  };
+  let lo = 0, hi = total, best = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (bottomAt(mid) <= limit) { best = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  if (best <= 0) return null;
+  // ما نقسمش في نص كلمة
+  const txt = p.textContent;
+  let cut = best;
+  while (cut > 0 && !/\s/.test(txt[cut - 1])) cut--;
+  if (cut < 1) cut = best;
+  const pos = prTextPos(p, cut);
+  if (!pos) return null;
+  const rng = document.createRange();
+  rng.setStart(pos.node, pos.off); rng.setEnd(p, p.childNodes.length);
+  const frag = rng.extractContents();
+  if (!frag.textContent.replace(/\s/g, '')) return null;
+  const numEl = node.querySelector('.pnum');
+  const numTxt = numEl ? numEl.textContent.replace(/\s*$/, '') : '';
+  const cont = node.cloneNode(true);
+  const cp = cont.querySelector('.pmatn');
+  cp.innerHTML = '';
+  if (numTxt) {
+    const sp = document.createElement('span'); sp.className = 'pnum';
+    sp.textContent = numTxt + ' (تابع)'; cp.appendChild(sp); cp.appendChild(document.createTextNode(' '));
+  }
+  cp.appendChild(frag);
+  return cont;
+}
 function prFill(root, blocks, head) {
   root.innerHTML = '';
   let page = prPage(head); root.appendChild(page);
   let body = page.querySelector('.pbody');
+  const nextPage = () => { page = prPage(head); root.appendChild(page); body = page.querySelector('.pbody'); };
   blocks.forEach((html) => {
     const wrap = document.createElement('div'); wrap.innerHTML = html;
-    const node = wrap.firstElementChild || wrap;
+    let node = wrap.firstElementChild || wrap;
     body.appendChild(node);
-    if (body.scrollHeight > body.clientHeight + 1) {
+    if (prFits(body)) return;
+    body.removeChild(node);
+    if (body.children.length) {
+      nextPage(); body.appendChild(node);
+      if (prFits(body)) return;
       body.removeChild(node);
-      page = prPage(head); root.appendChild(page);
-      body = page.querySelector('.pbody'); body.appendChild(node);
+    }
+    // البطاقة أطول من صفحة كاملة: تتقسم على صفحتين أو أكتر
+    for (let guard = 0; guard < 20 && node; guard++) {
+      body.appendChild(node);
+      if (prFits(body)) break;
+      const tail = prSplitTail(node, body);
+      if (!tail) break;
+      nextPage(); node = tail;
     }
   });
   return root.querySelectorAll('.pp').length;
@@ -2013,15 +2087,28 @@ function printPart(p) {
   const croot = document.createElement('div'); root.appendChild(croot);
   const blocks = [];
   for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[seq[i]][1][0], NARR.chaps[NG[seq[i]][0]]));
-  prFill(croot, blocks, '');
+  // الترويسة بتتحط وقت إنشاء الصفحة، عشان قياس الارتفاع يبقى هو هو وقت الطباعة
+  prFill(croot, blocks, '<span>صحيح الكتب الستة</span><span></span>');
   prHeads(croot, 'صحيح الكتب الستة');
   const cpages = Array.from(croot.querySelectorAll('.pp'));
   const pageOf = new Map();
   cpages.forEach((pg, i) => { pg.querySelectorAll('.pc[data-ch]').forEach((el) => { if (!pageOf.has(el.dataset.ch)) pageOf.set(el.dataset.ch, i + 1); }); });
-  const mkIdx = (withPages, off) => idx.map(([ch, f, t]) => '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + ar(f) + ' – ' + ar(t) + '</span><span class="pixp">' + (withPages ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : '') + '</span></div>');
-  const nIdx = prFill(iroot, mkIdx(false, 0), '');
+  // فهرس الكتاب كله: كل باب ورقمه في الجزء، والصفحة بالظبط للجزء اللي بنطبعه
+  const allCh = [];
+  let lastCh = -1;
+  for (let i = 0; i < total; i++) {
+    const ch = NG[seq[i]][0];
+    if (ch !== lastCh) { allCh.push([ch, i]); lastCh = ch; }
+  }
+  const mkIdx = (withPages, off) => allCh.map(([ch, i]) => {
+    const part = Math.floor(i / PARTSIZE) + 1;
+    const here = part === p + 1;
+    const pg = withPages && here ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : '';
+    return '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + esc('الجزء ' + ar(part)) + (here ? ' · من ' + ar(i - p * PARTSIZE + 1) : '') + '</span><span class="pixp">' + pg + '</span></div>';
+  });
+  const nIdx = prFill(iroot, mkIdx(false, 0), '<span>صحيح الكتب الستة</span><span></span>');
   const offset = 1 + nIdx;
-  prFill(iroot, mkIdx(true, offset), '');
+  prFill(iroot, mkIdx(true, offset), '<span>صحيح الكتب الستة</span><span></span>');
   iroot.querySelectorAll('.pp').forEach((pg) => { const h = pg.querySelector('.phead'); if (h) h.innerHTML = '<span>صحيح الكتب الستة</span><span>' + esc('فهرس الجزء ' + ar(p + 1)) + '</span>'; });
   const all = root.querySelectorAll('.pp');
   all.forEach((pg, i) => { const f = pg.querySelector('.pf'); if (f) f.innerHTML = '<span>' + esc('الجزء ' + ar(p + 1)) + '</span><span>' + ar(i + 1) + ' / ' + ar(all.length) + '</span>'; });
