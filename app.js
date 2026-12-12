@@ -848,20 +848,43 @@ function attribShape(t, from) {
 const TAIL_RE = /(?:قال\s+أبو\s+عيسى|قال\s+أبو\s+داود|قال\s+ابن\s+ماجه|وفي\s+الباب\s+عن|وفي\s+الباب)/;
 function narrEnd(rep, from) {
   const t = rows[rep][0];
-  let txt = '', map = [];
-  for (let i = from; i < t.length; i++) {
-    const ch = t[i], cc = ch.charCodeAt(0);
-    if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
-    txt += ch; map.push(i);
+  let at = t.length;
+  for (let iter = 0; iter < 4; iter++) {
+    const seg = t.slice(from, at);
+    let txt = '', map = [];
+    for (let i = 0; i < seg.length; i++) {
+      const ch = seg[i], cc = ch.charCodeAt(0);
+      if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
+      txt += ch; map.push(from + i);
+    }
+    const m = TAIL_RE.exec(txt);
+    if (!m) break;
+    at = map[m.index];
+    const before = t.slice(from, at).replace(/[\s\u200f\u200e\u060C:.,\u060C]+$/, '');
+    const word = before.slice(before.lastIndexOf(' ') + 1);
+    const nw = norm(word);
+    if (nw === 'قال' || nw === 'قالت' || nw === 'قالا' || nw === 'قالوا' || nw === 'يقول' || nw === 'تقول') at = from + before.length;
   }
-  const m = TAIL_RE.exec(txt);
-  if (!m) return t.length;
-  const at = map[m.index];
-  if (at - from < 25) return t.length;
-  if ((at - from) < 0.4 * (t.length - from)) return t.length;
-  const body = t.slice(from, at);
+  let body = t.slice(from, at).replace(/[\s\u200f\u200e\u060C:,\u060C]+$/, '');
+  for (let k = 0; k < 3; k++) {
+    const w = body.slice(body.lastIndexOf(' ') + 1);
+    const nw = norm(w);
+    if (nw === 'قال' || nw === 'قالت' || nw === 'قالا' || nw === 'قالوا' || nw === 'يقول' || nw === 'تقول') body = body.slice(0, body.lastIndexOf(' ')).replace(/[\s\u200f\u200e\u060C:,\u060C]+$/, '');
+    else break;
+  }
+  if (body.length < 10) return t.length;
   if (body.split('\u00AB').length !== body.split('\u00BB').length) return t.length;
-  return at;
+  return from + body.length;
+}
+function dotEnd(html) {
+  const mm = /((?:<\/[a-zA-Z]+>\s*)+)$/.exec(html);
+  const tail = mm ? mm[1] : '';
+  const body = mm ? html.slice(0, html.length - tail.length) : html;
+  const vis = body.replace(/<[^>]*>/g, '').replace(/[\s\u200f\u200e]/g, '');
+  const last = vis.slice(-1);
+  if (!last) return html;
+  if ('.!?\u00BB\u061F'.indexOf(last) >= 0) return html;
+  return body + '.' + tail;
 }
 function narrStart(rep) {
   const t = rows[rep][0];
@@ -876,7 +899,9 @@ function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
   const nf2 = narrStart(rep);
   const nt2 = narrEnd(rep, nf2);
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, nf2, nt2) +
+  const mh = renderRow(rep, nf2, nt2);
+  const mh2 = (nt2 < rows[rep][0].length) ? dotEnd(mh) : mh;
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + mh2 +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
     '</div></div></div>';
