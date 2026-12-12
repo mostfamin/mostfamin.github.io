@@ -516,8 +516,9 @@ function setMode(m) {
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
 }
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
-let NARR = null, NG = [], npg = 0;
+let NARR = null, NG = [], npg = 0, nch = -1, NCH = [];
 const NPAGE = 50;
+const PARTSIZE = 1000;
 const NFILL = new Set('ان انه انها قال قالت يقول يقولون سمعت سمع و ثم فقال لنا'.split(' '));
 const NSAL = new Set('صلي الله عليه وسلم'.split(' '));
 // display-only trim of the opening "عن فلان قال / سمعت فلانا يقول / قال رسول الله ﷺ" so the matn starts directly. Returns [from, to].
@@ -735,35 +736,65 @@ async function openNarr() {
   if (!NARR) {
     v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
     try { NARR = await getFile('narr.json', asJson); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
-    const seen = new Set(); NG = [];
+    const seen = new Set(); NG = []; NCH = [];
+    const order = BOOK_NAMES;
     NARR.g.forEach(([ch, rs]) => {
       const reps = [];
       rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); reps.push(GRP[g].rep); });
       if (!reps.length) return;
-      reps.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b);
-      // cards whose displayed matn (opening trimmed) is word-for-word identical collapse into one card
+      // الترتيب جوه الحديث الواحد: كتب السنة بالترتيب، وبعدها رقم الصف
+      reps.sort((a, b) => (order.findIndex((n) => rows[a][1].includes(n)) - order.findIndex((n) => rows[b][1].includes(n))) || a - b);
       const by = new Map(), cards = [];
       reps.forEach((r) => {
         const rg = narrRange(rows[r][0]), k = mnorm(rows[r][0].slice(rg[0], rg[1])) || ('#' + r);
         if (by.has(k)) by.get(k).x.push(r); else { const c = { r: r, x: [r] }; by.set(k, c); cards.push(c); }
       });
       cards.forEach((c) => {
-        const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => BOOK_NAMES.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
-        c.label = bookLabel(BOOK_NAMES.filter((n) => have.has(n)).map(shortBook));
+        const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => order.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
+        c.label = bookLabel(order.filter((n) => have.has(n)).map(shortBook));
         if (LABEL_OVR[c.r]) c.label = LABEL_OVR[c.r];
       });
+      if (!NCH.length || NCH[NCH.length - 1].ch !== ch) NCH.push({ ch: ch, i: NG.length, n: 0 });
+      NCH[NCH.length - 1].n++;
       NG.push([ch, cards]);
     });
   }
   if (bk === 99) renderNarr();
 }
 const digits = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
+function nrange(k) {
+  const c = NCH[k];
+  return [c.i, c.i + c.n];
+}
 function renderNarr() {
-  const v = $('browseView'), np = Math.ceil(NG.length / NPAGE);
-  let h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2><p class="muted">' + ar(NG.length) + ' حديث بكل رواياته</p>', last = -2;
-  NG.slice(npg * NPAGE, (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
-    if (ch !== last) { h += '<h3 class="nch">' + esc(ch >= 0 ? 'كتاب ' + NARR.chaps[ch] : 'أحاديث أخرى') + '</h3>'; last = ch; }
-    h += '<article class="ngrp"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((c, j) => narrCard(c, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
+  const v = $('browseView');
+  const total = NG.length;
+  let h = '';
+  if (nch === -1) {
+    h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2>';
+    h += '<p class="muted">' + ar(total) + ' حديثًا بكل رواياته · ' + ar(NCH.length) + ' بابًا</p>' +
+      '<div class="nbar"><button type="button" class="chip on" data-act="pall">طباعة الكتاب PDF</button></div>' +
+      '<ol class="slist">' + NCH.map((c, k) => '<li><button type="button" class="sitem" data-nch="' + k + '"><span class="sn">' + ar(k + 1) + '</span><span class="sname">' + esc(NARR.chaps[c.ch]) + '</span><span class="ssub">' + ar(c.n) + '</span></button></li>').join('') + '</ol>';
+    v.innerHTML = h; decorNotes(v); return;
+  }
+  if (nch === -2) {
+    const parts = Math.ceil(total / PARTSIZE);
+    h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">طباعة الكتاب</h2><p class="muted">الكتاب كامل على ' + ar(parts) + ' أجزاء، كل جزء ' + ar(PARTSIZE) + ' حديث، ملف PDF لوحده بغلاف وفهرس وترقيم صفحات.</p><ol class="slist">';
+    for (let p = 0; p < parts; p++) {
+      const a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE);
+      h += '<li><button type="button" class="sitem" data-part="' + p + '"><span class="sn">' + ar(p + 1) + '</span><span class="sname">الجزء ' + ar(p + 1) + '</span><span class="ssub">من ' + ar(a + 1) + ' إلى ' + ar(z) + '</span></button></li>';
+    }
+    h += '</ol>';
+    v.innerHTML = h; decorNotes(v); return;
+  }
+  const c = NCH[nch], [a, z] = nrange(nch), list = z - a, np = Math.max(1, Math.ceil(list / NPAGE));
+  if (npg >= np) npg = np - 1;
+  if (npg < 0) npg = 0;
+  h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">' + esc(NARR.chaps[c.ch]) + '</h2>' +
+    '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + '</p>' +
+    '<div class="nbar"><button type="button" class="chip on" data-act="prib" data-k="' + nch + '">طباعة الباب PDF</button></div>';
+  NG.slice(a + npg * NPAGE, a + (npg + 1) * NPAGE).forEach(([ch, cards], k) => {
+    h += '<article class="ngrp"><p class="ngn">' + (a + npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0)).join('') + '</article>';
   });
   h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
     '<label class="pj"><span class="muted">صفحة</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="رقم الصفحة، اكتب الرقم واضغط Enter" value="' + (npg + 1) + '"><span class="muted">من ' + ar(np) + '</span></label>' +
@@ -773,7 +804,8 @@ function renderNarr() {
 $('browseView').addEventListener('keydown', (e) => {
   if (e.target.id !== 'pgIn' || e.key !== 'Enter') return;
   e.preventDefault();
-  const np = Math.ceil(NG.length / NPAGE), n = parseInt(digits(e.target.value), 10);
+  const c = NCH[nch]; if (!c) return;
+  const np = Math.max(1, Math.ceil(c.n / NPAGE)), n = parseInt(digits(e.target.value), 10);
   if (!(n >= 1)) { e.target.value = npg + 1; return; }
   npg = Math.min(n, np) - 1; renderNarr(); window.scrollTo(0, 0);
 });
@@ -790,11 +822,16 @@ $('browseView').addEventListener('click', (e) => {
     t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
   }
   if (t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
-  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) npg = 0; }
+  if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; renderNarr(); window.scrollTo(0, 0); return; }
+  if (t.dataset.part) { printPart(+t.dataset.part); return; }
+  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
   else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
   else {
     const a = t.dataset.act;
     if (a === 'nprev') npg--; else if (a === 'nnext') npg++;
+    else if (a === 'nlist') { nch = -1; npg = 0; }
+    else if (a === 'pall') { nch = -2; npg = 0; }
+    else if (a === 'prib') { printChapter(+t.dataset.k); return; }
     else if (a === 'books') bk = -1; else if (a === 'secs') sc = -1;
     else if (a === 'prev') pg--; else if (a === 'next') pg++;
     else if (a === 'prevsec') { sc--; pg = 0; } else if (a === 'nextsec') { sc++; pg = 0; }
@@ -1469,3 +1506,123 @@ b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})
   });
   instShow();
 })();
+
+
+// ---- طباعة PDF: صفحات بمقاس A4، من اليمين لليسار، بترقيم صفحات، من غير ترويسات المتصفح ----
+function prRoot() {
+  let el = document.getElementById('printRoot');
+  if (!el) { el = document.createElement('div'); el.id = 'printRoot'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); }
+  return el;
+}
+function prPage(head) {
+  const p = document.createElement('section');
+  p.className = 'pp';
+  p.innerHTML = '<div class="phead">' + (head || '') + '</div><div class="pbody"></div><div class="pf"></div>';
+  return p;
+}
+function prFill(root, blocks, head) {
+  root.innerHTML = '';
+  let page = prPage(head); root.appendChild(page);
+  let body = page.querySelector('.pbody');
+  blocks.forEach((html) => {
+    const wrap = document.createElement('div'); wrap.innerHTML = html;
+    const node = wrap.firstElementChild || wrap;
+    body.appendChild(node);
+    if (body.scrollHeight > body.clientHeight + 1) {
+      body.removeChild(node);
+      page = prPage(head); root.appendChild(page);
+      body = page.querySelector('.pbody'); body.appendChild(node);
+    }
+  });
+  return root.querySelectorAll('.pp').length;
+}
+function prNumber(root, label) {
+  const ps = root.querySelectorAll('.pp'), n = ps.length;
+  ps.forEach((p, i) => { p.querySelector('.pf').innerHTML = '<span>' + esc(label) + '</span><span>' + ar(i + 1) + ' / ' + ar(n) + '</span>'; });
+}
+function prToast(msg) {
+  let el = document.getElementById('prToast');
+  if (!el) { el = document.createElement('div'); el.id = 'prToast'; document.body.appendChild(el); }
+  el.textContent = msg; el.hidden = false;
+}
+function prHide() { const el = document.getElementById('prToast'); if (el) el.hidden = true; }
+function prRun(root, label) {
+  prNumber(root, label);
+  prToast('بيجهّز الطباعة… لو ظهرت ترويسة المتصفح في المعاينة شيلها من إعدادات الطباعة.');
+  setTimeout(() => {
+    const done = () => { prHide(); document.removeEventListener('afterprint', done); };
+    document.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(() => { prHide(); }, 1500);
+  }, 80);
+}
+function prCard(gi, c, chName) {
+  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + renderRow(c.r) + '</p><p class="pbook">' + esc(c.label) + '</p></div>';
+}
+function prHeads(root, left, fixed) {
+  root.querySelectorAll('.pp').forEach((pg) => {
+    const h = pg.querySelector('.phead'); if (!h) return;
+    const first = pg.querySelector('.pc[data-ch]');
+    const name = fixed || (first ? first.dataset.ch : '');
+    h.innerHTML = '<span>' + esc(left) + '</span><span>' + esc(name) + '</span>';
+  });
+}
+function prCover(title, sub, mid, low, note) {
+  return '<section class="pp pcover"><div class="pcv">' +
+    '<img class="pcvlogo" src="logo.webp" alt="" width="96" height="106">' +
+    '<p class="pcv1">' + esc(title) + '</p><p class="pcv2">' + esc(sub) + '</p>' +
+    '<p class="pcv3">' + esc(mid) + '</p><p class="pcv4">' + esc(low) + '</p><p class="pcv5">' + esc(note) + '</p></div></section>';
+}
+function printChapter(k) {
+  const c = NCH[k], ab = nrange(k), a = ab[0], z = ab[1], root = prRoot();
+  const blocks = [];
+  for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[i][1][0], NARR.chaps[c.ch]));
+  root.innerHTML = prCover('صحيح الكتب الستة', 'البخاري · مسلم · أبو داود · الترمذي · النسائي · ابن ماجه', 'كتاب ' + NARR.chaps[c.ch], 'من الحديث ' + ar(a + 1) + ' إلى الحديث ' + ar(z), ar(z - a) + ' حديثًا بكل رواياتها');
+  const croot = document.createElement('div'); root.appendChild(croot);
+  prFill(croot, blocks, '');
+  prHeads(croot, 'صحيح الكتب الستة', NARR.chaps[c.ch]);
+  const all = root.querySelectorAll('.pp');
+  all.forEach((pg, i) => { const f = pg.querySelector('.pf'); if (f) f.innerHTML = '<span>' + esc('كتاب ' + NARR.chaps[c.ch]) + '</span><span>' + ar(i + 1) + ' / ' + ar(all.length) + '</span>'; });
+  all.forEach((pg, i) => { if (i) { pg.style.pageBreakBefore = 'always'; pg.style.breakBefore = 'always'; } });
+  prToast('بيجهّز الطباعة… ' + ar(all.length) + ' صفحة.');
+  setTimeout(() => {
+    const done = () => { prHide(); document.removeEventListener('afterprint', done); };
+    document.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(() => { prHide(); }, 1500);
+  }, 80);
+}
+function printPart(p) {
+  const total = NG.length, a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE), root = prRoot();
+  const idx = []; let cur = -1, from = a;
+  for (let i = a; i < z; i++) {
+    const ch = NG[i][0];
+    if (ch !== cur) { if (cur >= 0) idx.push([cur, from + 1, i]); cur = ch; from = i; }
+  }
+  if (cur >= 0) idx.push([cur, from + 1, z]);
+  root.innerHTML = prCover('صحيح الكتب الستة', 'البخاري · مسلم · أبو داود · الترمذي · النسائي · ابن ماجه', 'الجزء ' + ar(p + 1), 'من الحديث ' + ar(a + 1) + ' إلى الحديث ' + ar(z), ar(total) + ' حديثًا بكل رواياتها، من غير أسانيد ولا تكرار');
+  const iroot = document.createElement('div'); root.appendChild(iroot);
+  const croot = document.createElement('div'); root.appendChild(croot);
+  const blocks = [];
+  for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[i][1][0], NARR.chaps[NG[i][0]]));
+  prFill(croot, blocks, '');
+  prHeads(croot, 'صحيح الكتب الستة');
+  const cpages = Array.from(croot.querySelectorAll('.pp'));
+  const pageOf = new Map();
+  cpages.forEach((pg, i) => { pg.querySelectorAll('.pc[data-ch]').forEach((el) => { if (!pageOf.has(el.dataset.ch)) pageOf.set(el.dataset.ch, i + 1); }); });
+  const mkIdx = (withPages, off) => idx.map(([ch, f, t]) => '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + ar(f) + ' – ' + ar(t) + '</span><span class="pixp">' + (withPages ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : '') + '</span></div>');
+  const nIdx = prFill(iroot, mkIdx(false, 0), '');
+  const offset = 1 + nIdx;
+  prFill(iroot, mkIdx(true, offset), '');
+  iroot.querySelectorAll('.pp').forEach((pg) => { const h = pg.querySelector('.phead'); if (h) h.innerHTML = '<span>صحيح الكتب الستة</span><span>' + esc('فهرس الجزء ' + ar(p + 1)) + '</span>'; });
+  const all = root.querySelectorAll('.pp');
+  all.forEach((pg, i) => { const f = pg.querySelector('.pf'); if (f) f.innerHTML = '<span>' + esc('الجزء ' + ar(p + 1)) + '</span><span>' + ar(i + 1) + ' / ' + ar(all.length) + '</span>'; });
+  all.forEach((pg, i) => { if (i) { pg.style.pageBreakBefore = 'always'; pg.style.breakBefore = 'always'; } });
+  prToast('بيجهّز الطباعة… ' + ar(all.length) + ' صفحة.');
+  setTimeout(() => {
+    const done = () => { prHide(); document.removeEventListener('afterprint', done); };
+    document.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(() => { prHide(); }, 1500);
+  }, 80);
+}
