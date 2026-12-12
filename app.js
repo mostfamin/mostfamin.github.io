@@ -844,6 +844,25 @@ function attribShape(t, from) {
   if (t.length - pos < 12) return from;
   return pos;
 }
+// قطع كلام الأئمة من آخر البطاقة (عرض بس): «قال أبو عيسى/داود/ابن ماجه»، «وفي الباب…»
+const TAIL_RE = /(?:قال\s+أبو\s+عيسى|قال\s+أبو\s+داود|قال\s+ابن\s+ماجه|وفي\s+الباب\s+عن|وفي\s+الباب)/;
+function narrEnd(rep, from) {
+  const t = rows[rep][0];
+  let txt = '', map = [];
+  for (let i = from; i < t.length; i++) {
+    const ch = t[i], cc = ch.charCodeAt(0);
+    if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
+    txt += ch; map.push(i);
+  }
+  const m = TAIL_RE.exec(txt);
+  if (!m) return t.length;
+  const at = map[m.index];
+  if (at - from < 25) return t.length;
+  if ((at - from) < 0.4 * (t.length - from)) return t.length;
+  const body = t.slice(from, at);
+  if (body.split('\u00AB').length !== body.split('\u00BB').length) return t.length;
+  return at;
+}
 function narrStart(rep) {
   const t = rows[rep][0];
   let nf = attribShape(t, attribSkip(t, isnadCut(t)));
@@ -856,7 +875,8 @@ function narrStart(rep) {
 function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
   const nf2 = narrStart(rep);
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, nf2) +
+  const nt2 = narrEnd(rep, nf2);
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, nf2, nt2) +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
     '</div></div></div>';
