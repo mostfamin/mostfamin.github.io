@@ -757,11 +757,11 @@ const ATTRIB = new Set(['ان', 'انه', 'انها', 'انهم', 'قال', 'ق�
 function attribSkip(t, from) {
   let p = from || 0;
   while (p < t.length && /[\s\u200f\u200e]/.test(t[p])) p++;
-  let hasProphet = false, sawColon = false, lastEnd = p, k = 0, said = 0;
+  let hasProphet = false, sawColon = false, lastEnd = p, k = 0, said = 0, sawKan = false;
   while (p < t.length && k < 12) {
     const c = t[p];
     if (c === '\u00AB' || c === '"') {
-      if (!hasProphet || !(sawColon || lastEnd === p || t.slice(lastEnd, p).trim() === '')) return from;
+      if (!hasProphet || !(sawColon || lastEnd === p || t.slice(lastEnd, p).replace(/[\s\u200f\u200e\u200b]/g, '') === '')) return from;
       if (t.length - p < 8) return from;
       // لو اللي بعدها كلام الله مباشرة، نسبة الحديث لله مش للنبي: ما تحذفش
       const nx = t.slice(p + 1, p + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
@@ -786,6 +786,11 @@ function attribSkip(t, from) {
     if (tok.indexOf('\uFDFA') >= 0) { hasProphet = true; p = q; lastEnd = q; k++; continue; }
     const w = norm(tok);
     if (!w) { p = q; lastEnd = q; k++; continue; }
+    if (w === 'كان') {
+      const nxw = norm((t.slice(q).replace(/^[\s\u200f\u200e]+/, '').split(/\s+/)[0] || ''));
+      if (nxw === 'يقول' || nxw === 'تقول') { hasProphet = true; p = q; lastEnd = q; k++; continue; }
+      return from;
+    }
     if (w === 'رسول' || w === 'النبي' || w === 'نبي') hasProphet = true;
     if (w === 'قال' || w === 'قالت' || w === 'يقول' || w === 'تقول') said++;
     if (!ATTRIB.has(w)) {
