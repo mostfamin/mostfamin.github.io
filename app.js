@@ -826,9 +826,27 @@ function attribSkip(t, from) {
   }
   return from;
 }
+// حالة واحدة ضيقة: «قال/يقول + (كان) + رسول|النبي|نبي + ﷺ + «…»» — يُحذف الحدث كله
+const ATTR_SHAPE = /^(?:قال|قالت|يقول|تقول)\s*:?\s*(?:ثم\s*)?(?:قال|قالت|يقول|تقول)?\s*(?:كان\s+)?(?:رسول|النبي|نبي)\s*(?:الله)?\s*(?:صلى\s*الله\s*عليه\s*وسلم|\uFDFA)?\s*(?:قال|يقول|قالت)?\s*:?\s*[\u00AB]/;
+function attribShape(t, from) {
+  if (from === undefined || from < 0) return from;
+  const seg = t.slice(from);
+  let txt = '', map = [];
+  for (let i = 0; i < seg.length && txt.length < 80; i++) {
+    const ch = seg[i], cc = ch.charCodeAt(0);
+    if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
+    txt += ch; map.push(i);
+  }
+  const m = ATTR_SHAPE.exec(txt);
+  if (!m) return from;
+  const pos = from + map[m[0].length - 1];
+  if (t.length - pos < 12) return from;
+  return pos;
+}
 function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
-  const nf = attribSkip(rows[rep][0], isnadCut(rows[rep][0]));
+  const nf0 = attribSkip(rows[rep][0], isnadCut(rows[rep][0]));
+  const nf = attribShape(rows[rep][0], nf0);
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, nf) +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
