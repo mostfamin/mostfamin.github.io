@@ -866,14 +866,24 @@ function narrEnd(rep, from) {
     if (nw === 'قال' || nw === 'قالت' || nw === 'قالا' || nw === 'قالوا' || nw === 'يقول' || nw === 'تقول') at = from + before.length;
   }
   let body = t.slice(from, at).replace(/[\s\u200f\u200e\u060C:,\u060C]+$/, '');
-  for (let k = 0; k < 3; k++) {
-    const w = body.slice(body.lastIndexOf(' ') + 1);
-    const nw = norm(w);
-    if (nw === 'قال' || nw === 'قالت' || nw === 'قالا' || nw === 'قالوا' || nw === 'يقول' || nw === 'تقول') body = body.slice(0, body.lastIndexOf(' ')).replace(/[\s\u200f\u200e\u060C:,\u060C]+$/, '');
-    else break;
+  let end = from + body.length;
+  if (body.length < 10 || body.split('\u00AB').length !== body.split('\u00BB').length) end = t.length;
+  return tailHang(t, from, end);
+}
+// كلمة معلقة في آخر البطاقة: «قال/قالت/…» أو «و» وحدها، ومعاها علامة ترقيم زايدة
+const HANG = new Set(['قال', 'قالت', 'قالا', 'قالوا', 'يقول', 'تقول', 'و']);
+const TRIMEND = /[\s\u200f\u200e\u060C:,\u061B\u0640\u2013\u2014\-]+$/;
+function tailHang(t, from, end) {
+  let body = t.slice(from, end).replace(TRIMEND, '');
+  for (let k = 0; k < 6; k++) {
+    const c2 = body.lastIndexOf(' ');
+    const w = c2 >= 0 ? body.slice(c2 + 1) : body;
+    const nw = norm(w).replace(/[^\u0621-\u064A\u0670\u0671]+/g, '');
+    const hasQ = /[«»"]/.test(w);   // الكلمة جوه «» متن، ما تتشالش
+    if (!(nw === 'و' || (!hasQ && HANG.has(nw)))) break;
+    body = (c2 >= 0 ? body.slice(0, c2) : '').replace(TRIMEND, '');
   }
-  if (body.length < 10) return t.length;
-  if (body.split('\u00AB').length !== body.split('\u00BB').length) return t.length;
+  if (body.length < 6) return end;
   return from + body.length;
 }
 function dotEnd(html) {
@@ -900,7 +910,7 @@ function narrCard(c, n, gi) {
   const nf2 = narrStart(rep);
   const nt2 = narrEnd(rep, nf2);
   const mh = renderRow(rep, nf2, nt2);
-  const mh2 = (nt2 < rows[rep][0].length) ? dotEnd(mh) : mh;
+  const mh2 = dotEnd(mh);
   return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + mh2 +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
@@ -1097,7 +1107,7 @@ function renderNarr() {
   const moved = !!UORD[nch];
   h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">' + esc(NARR.chaps[c.ch]) + '</h2>' +
     '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + (moved ? ' · ترتيبك محفوظ' : '') + '</p>' +
-    '<div class="nbar"><button type="button" class="chip" data-act="expord" data-k="' + nch + '">تصدير ترتيبي</button>' +
+    '<div class="nbar"><button type="button" class="chip" data-act="ordsave">حفظ</button>' +
     (moved ? '<button type="button" class="chip" data-act="resord" data-k="' + nch + '">إرجاع الترتيب الأصلي</button>' : '') + '</div>';
   const page = ids.slice(npg * NPAGE, (npg + 1) * NPAGE);
   page.forEach((gi, k) => {
@@ -1138,7 +1148,7 @@ $('browseView').addEventListener('click', (e) => {
   if (t.classList.contains('hb') || t.classList.contains('cb') || t.classList.contains('sb')) return;
   if (t.classList.contains('mvsw')) { swapNeighbours(t); return; }
   if (t.dataset.ord) { moveSel(t.dataset.ord === 'up' ? -1 : 1); return; }
-  if (t.dataset.act === 'expord') { exportOrder(); return; }
+  if (t.dataset.act === 'ordsave') { ordSave(); prToast('اتحفظ ترتيب الباب'); setTimeout(prHide, 1800); return; }
   if (t.dataset.act === 'resord') { delete UORD[nch]; ordSave(); renderNarr(); return; }
   if (t.dataset.nch) { nch = +t.dataset.nch; npg = 0; NSEL = -1; renderNarr(); window.scrollTo(0, 0); return; }
   if (t.dataset.part) { printPart(+t.dataset.part); return; }
