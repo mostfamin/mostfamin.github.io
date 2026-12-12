@@ -1024,7 +1024,7 @@ async function openNarr() {
     });
     NGSTAT = { cards: cards, absorbed: abs, groups: NG.length };
   }
-  if (bk === 99) renderNarr();
+  if (bk === 99) { renderNarr(); prIdxStart(); }
 }
 const digits = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
 function nrange(k) {
@@ -1994,6 +1994,49 @@ function prSplitTail(node, body) {
   cp.appendChild(frag);
   return cont;
 }
+// فهرس الكتاب كله: نحسب صفحة كل باب في كل جزء مرة واحدة في الخلفية ونحفظها
+const PRIDX_KEY = 'prIdxMap';
+let prIdxRunning = false;
+function prIdxSig() {
+  const seq = ordAll(); let h = 5381, last = -1;
+  for (let i = 0; i < seq.length; i++) { const ch = NG[seq[i]][0]; if (ch !== last) { h = ((h * 33) ^ ch) >>> 0; last = ch; } }
+  return seq.length + ':' + h + ':' + NARR.chaps.length;
+}
+function prIdxLoad() {
+  try { const o = JSON.parse(localStorage.getItem(PRIDX_KEY) || 'null'); if (o && o.sig === prIdxSig() && o.done) return o.map; } catch (e) {}
+  return null;
+}
+function prIdxSave(sig, map, done) { try { localStorage.setItem(PRIDX_KEY, JSON.stringify({ sig: sig, map: map, done: !!done })); } catch (e) {} }
+async function prIdxBuild() {
+  if (prIdxRunning || !NARR || !NG.length) return;
+  if (prIdxLoad()) return;
+  prIdxRunning = true;
+  const sig = prIdxSig(), seq = ordAll(), total = seq.length, parts = Math.ceil(total / PARTSIZE);
+  const map = {};
+  const scratch = document.createElement('div');
+  scratch.className = 'pridxscratch';
+  prRoot().appendChild(scratch);
+  for (let p = 0; p < parts; p++) {
+    const a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE), blocks = [];
+    for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[seq[i]][1][0], NARR.chaps[NG[seq[i]][0]]));
+    const r = document.createElement('div'); scratch.appendChild(r);
+    prFill(r, blocks, '<span>صحيح الكتب الستة</span><span></span>');
+    r.querySelectorAll('.pp').forEach((pg, pi) => {
+      pg.querySelectorAll('.pc[data-ch]').forEach((el) => { const n = el.dataset.ch; if (!(n in map)) map[n] = [p + 1, pi + 1]; });
+    });
+    r.innerHTML = '';
+    prIdxSave(sig, map, false);
+    await new Promise((res) => setTimeout(res, 60));
+  }
+  scratch.remove();
+  prIdxSave(sig, map, true);
+  prIdxRunning = false;
+}
+function prIdxStart() {
+  if (!NARR || !NG.length || prIdxLoad() || prIdxRunning) return;
+  const go = () => { setTimeout(() => { prIdxBuild().catch(() => { prIdxRunning = false; }); }, 800); };
+  if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2000);
+}
 function prFill(root, blocks, head) {
   root.innerHTML = '';
   let page = prPage(head); root.appendChild(page);
@@ -2085,6 +2128,8 @@ function printPart(p) {
   root.innerHTML = prCover('صحيح الكتب الستة', 'البخاري · مسلم · أبو داود · الترمذي · النسائي · ابن ماجه', 'الجزء ' + ar(p + 1), 'من الحديث ' + ar(a + 1) + ' إلى الحديث ' + ar(z), ar(total) + ' حديثًا بكل رواياتها، من غير أسانيد ولا تكرار');
   const iroot = document.createElement('div'); root.appendChild(iroot);
   const croot = document.createElement('div'); root.appendChild(croot);
+  // أي صفحات حساب فهرس شغالة في الخلفية ما تخرجش في الطباعة
+  Array.prototype.forEach.call(root.querySelectorAll('.pridxscratch'), (e) => e.remove());
   const blocks = [];
   for (let i = a; i < z; i++) blocks.push(prCard(i + 1, NG[seq[i]][1][0], NARR.chaps[NG[seq[i]][0]]));
   // الترويسة بتتحط وقت إنشاء الصفحة، عشان قياس الارتفاع يبقى هو هو وقت الطباعة
@@ -2100,10 +2145,12 @@ function printPart(p) {
     const ch = NG[seq[i]][0];
     if (ch !== lastCh) { allCh.push([ch, i]); lastCh = ch; }
   }
+  const cmap = prIdxLoad();
   const mkIdx = (withPages, off) => allCh.map(([ch, i]) => {
-    const part = Math.floor(i / PARTSIZE) + 1;
-    const here = part === p + 1;
-    const pg = withPages && here ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : '';
+    const here = Math.floor(i / PARTSIZE) + 1 === p + 1;
+    const c = cmap && cmap[NARR.chaps[ch]];
+    const part = c ? c[0] : Math.floor(i / PARTSIZE) + 1;
+    const pg = withPages ? (here ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : (c ? ar(c[1]) : '')) : '';
     return '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + esc('الجزء ' + ar(part)) + (here ? ' · من ' + ar(i - p * PARTSIZE + 1) : '') + '</span><span class="pixp">' + pg + '</span></div>';
   });
   const nIdx = prFill(iroot, mkIdx(false, 0), '<span>صحيح الكتب الستة</span><span></span>');
