@@ -744,13 +744,44 @@ function gSetMany(list) {
   list.forEach((i) => { const g = gOf[i], rs = g >= 0 ? GRP[g].rows : [i]; rs.forEach((r) => { if (on) bits[r >> 3] |= 1 << (r & 7); else bits[r >> 3] &= ~(1 << (r & 7)); }); });
   return on;
 }
+// مفتاح تطبيع للمتن: تشكيل وعلامات تنصيص ومسافات وأرقام عربية و«صلى الله عليه وسلم»/ﷺ
+function mkey(t) {
+  return t.replace(/[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/صلى الله عليه وسلم/g, '\uFDFA')
+    .replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+    .replace(/[^\u0621-\u064A\u0671\uFDFA0-9]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+// المتن المقارن: أطول نص بين «» أو "..." لو كان بيغطي نص الكلام، وإلا النص كله
+function qmatn(t) {
+  const sp = [], re1 = /\u00ab([^\u00bb]{12,})\u00bb/g, re2 = /"([^"]{12,})"/g;
+  let m;
+  while ((m = re1.exec(t))) sp.push(m[1]);
+  while ((m = re2.exec(t))) sp.push(m[1]);
+  if (!sp.length) return t;
+  let best = sp[0], bl = mkey(best).length;
+  for (const x of sp) { const l = mkey(x).length; if (l > bl) { best = x; bl = l; } }
+  const whole = mkey(t).length || 1;
+  return bl >= 0.5 * whole ? best : t;
+}
+const keyOf = (t) => mkey(qmatn(t));
+let NGSTAT = { cards: 0, absorbed: 0, groups: 0 };
+let NARMAX = 0;
 async function openNarr() {
   const v = $('browseView');
+  if (NARR && rows.length < NARMAX) {
+    v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
+    setTimeout(() => { if (bk === 99) openNarr(); }, 700);
+    return;
+  }
   if (!NARR) {
     v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
     try { NARR = await getFile('narr.json', asJson); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
     const seen = new Set(); NG = []; NCH = [];
+    NARMAX = 0; NARR.g.forEach(([ch, rs]) => rs.forEach((r) => { if (r > NARMAX) NARMAX = r; })); NARMAX += 1;
     const order = BOOK_NAMES;
+    const setLabel = (c) => { c.label = bookLabel(order.filter((n) => c.have.has(n)).map(shortBook)); if (LABEL_OVR[c.r]) c.label = LABEL_OVR[c.r]; };
     NARR.g.forEach(([ch, rs]) => {
       const reps = [];
       rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); reps.push(GRP[g].rep); });
@@ -759,18 +790,36 @@ async function openNarr() {
       reps.sort((a, b) => (order.findIndex((n) => rows[a][1].includes(n)) - order.findIndex((n) => rows[b][1].includes(n))) || a - b);
       const by = new Map(), cards = [];
       reps.forEach((r) => {
-        const rg = narrRange(rows[r][0]), k = mnorm(rows[r][0].slice(rg[0], rg[1])) || ('#' + r);
-        if (by.has(k)) by.get(k).x.push(r); else { const c = { r: r, x: [r] }; by.set(k, c); cards.push(c); }
+        const rg = narrRange(rows[r][0]), txt = rows[r][0].slice(rg[0], rg[1]);
+        const k = keyOf(txt) || ('#' + r);
+        if (by.has(k)) by.get(k).x.push(r); else { const c = { r: r, x: [r], key: k }; by.set(k, c); cards.push(c); }
       });
       cards.forEach((c) => {
         const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => order.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
-        c.label = bookLabel(order.filter((n) => have.has(n)).map(shortBook));
-        if (LABEL_OVR[c.r]) c.label = LABEL_OVR[c.r];
+        c.have = have; c.abs = 0; setLabel(c);
       });
-      if (!NCH.length || NCH[NCH.length - 1].ch !== ch) NCH.push({ ch: ch, i: NG.length, n: 0 });
-      NCH[NCH.length - 1].n++;
       NG.push([ch, cards]);
     });
+    // دمج المتن المتطابق على مستوى الكتاب: يظهر مرة واحدة، وتخريجه يتجمع
+    const seenK = new Map(), out = [];
+    NG.forEach(([ch, cards]) => {
+      const keep = [];
+      cards.forEach((c) => {
+        const hit = seenK.get(c.key);
+        if (hit) { c.have.forEach((n) => hit.have.add(n)); hit.abs += 1 + (c.abs || 0); setLabel(hit); }
+        else { seenK.set(c.key, c); keep.push(c); }
+      });
+      if (keep.length) out.push([ch, keep]);
+    });
+    NG = out; NCH = [];
+    let cards = 0, abs = 0;
+    NG.forEach(([ch, cs], i) => {
+      if (!NCH.length || NCH[NCH.length - 1].ch !== ch) NCH.push({ ch: ch, i: i, n: 0 });
+      NCH[NCH.length - 1].n++;
+      cards += cs.length;
+      cs.forEach((c) => { abs += (c.abs || 0); });
+    });
+    NGSTAT = { cards: cards, absorbed: abs, groups: NG.length };
   }
   if (bk === 99) renderNarr();
 }
