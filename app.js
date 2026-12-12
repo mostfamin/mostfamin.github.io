@@ -472,7 +472,7 @@ function search() {
 function renderResults() {
   const SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
   let hh = '';
-  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1), '', true); });
+  results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1), '', !!locateIdx(i)); });
   $('list').innerHTML = hh;
   const np = Math.ceil(results.length / LIMIT);
   decorNotes($('list'));
@@ -844,9 +844,33 @@ function attribShape(t, from) {
   if (t.length - pos < 12) return from;
   return pos;
 }
+// لو المتن بعد القص بيبدأ باسم النبي ﷺ («عن النبي ﷺ …»)، نعدّي الصيغة ونبدأ من الكلام
+const PROP = /^(?:عن\s+)?(?:رسول|النبي|نبي)(?:\s+الله)?\s*(?:صلى\s*الله\s*عليه\s*وسلم|\uFDFA)[\s.:\u060C\u061B\u0640\u2013\u2014-]*/;
+function propSkip(t, from) {
+  if (from >= t.length) return from;
+  const seg = t.slice(from);
+  let txt = '', map = [];
+  for (let i = 0; i < seg.length && txt.length < 90; i++) {
+    const ch = seg[i], cc = ch.charCodeAt(0);
+    if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
+    txt += ch; map.push(i);
+  }
+  map.push(seg.length);
+  const m = PROP.exec(txt);
+  if (!m) return from;
+  const pos = from + map[m[0].length];
+  if (t.length - pos < 3) return from;
+  // القائمة الضيقة بس: بعد الاسم حديثًا/حديث/نحو/مثل/بمعناه. غير كده (أنه/في/كما/قال…) ما نلمسش
+  const after = txt.slice(m[0].length).replace(/^[\s.:\u060C\u061B\u0640-]+/, '').split(/\s+/)[0] || '';
+  if (!AFTER.has(norm(after))) return from;
+  return pos;
+}
+const AFTER = new Set(['حديثا', 'حديث', 'نحو', 'نحوه', 'مثل', 'مثله', 'بمعناه']);
 // قطع كلام الأئمة من آخر البطاقة (عرض بس): «قال أبو عيسى/داود/ابن ماجه»، «وفي الباب…»
 const TAIL_RE = /(?:قال\s+أبو\s+عيسى|قال\s+أبو\s+داود|قال\s+ابن\s+ماجه|وفي\s+الباب\s+عن|وفي\s+الباب)/;
 function narrEnd(rep, from) {
+  const ov = NARR && NARR.ov && NARR.ov[rep];
+  if (ov && ov.length > 1 && ov[1] != null) return ov[1];
   const t = rows[rep][0];
   let at = t.length;
   for (let iter = 0; iter < 4; iter++) {
@@ -867,7 +891,7 @@ function narrEnd(rep, from) {
   }
   let body = t.slice(from, at).replace(/[\s\u200f\u200e\u060C:,\u060C]+$/, '');
   let end = from + body.length;
-  if (body.length < 10 || body.split('\u00AB').length !== body.split('\u00BB').length) end = t.length;
+  if (body.length < 3 || body.split('\u00AB').length !== body.split('\u00BB').length) end = t.length;
   return tailHang(t, from, end);
 }
 // كلمة معلقة في آخر البطاقة: «قال/قالت/…» أو «و» وحدها، ومعاها علامة ترقيم زايدة
@@ -883,7 +907,7 @@ function tailHang(t, from, end) {
     if (!(nw === 'و' || (!hasQ && HANG.has(nw)))) break;
     body = (c2 >= 0 ? body.slice(0, c2) : '').replace(TRIMEND, '');
   }
-  if (body.length < 6) return end;
+  if (body.length < 6) return t.length;   // مايفضلش في البطاقة كلمة معلقة لوحدها
   return from + body.length;
 }
 function dotEnd(html) {
@@ -897,13 +921,15 @@ function dotEnd(html) {
   return body + '.' + tail;
 }
 function narrStart(rep) {
+  const ov = NARR && NARR.ov && NARR.ov[rep];
+  if (ov) return ov[0];
   const t = rows[rep][0];
   let nf = attribShape(t, attribSkip(t, isnadCut(t)));
   if (ATTR_ROWS.has(rep)) {
     const q = t.indexOf('\u00AB', nf);
     if (q > nf && t.length - q > 12) nf = q;
   }
-  return nf;
+  return propSkip(t, nf);
 }
 function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
@@ -1497,6 +1523,14 @@ async function copyText(s) {
   try { const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
 }
 function refreshHearts() { document.querySelectorAll('.hb').forEach((b) => { const on = inFav(+b.dataset.i); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+document.addEventListener('click', (e) => {
+  const jb = e.target.closest('.jb'); if (!jb) return;
+  const rep = +jb.dataset.jump, loc = rows[rep] ? locateIdx(rep) : null;
+  if (!loc) { jb.hidden = true; toast('مفيش موضع للحديث ده في الفهرس'); return; }
+  setMode('b'); bk = loc[0]; sc = loc[1]; pg = Math.floor(loc[2] / PAGE); renderBrowse();
+  const r = $('browseView').querySelector('.rd[data-i="' + GRP[gOf[rep]].rep + '"]'), card = r && r.closest('.card');
+  if (card) { card.classList.add('jmp'); card.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, 0);
+});
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('.hb, .cb, .sb'); if (!b) return;
   const i = +b.dataset.i;
@@ -1737,14 +1771,7 @@ function locateIdx(rep) {
   return null;
 }
 $('list').addEventListener('click', (e) => {
-  const jb = e.target.closest('.jb');
-  if (jb) {
-    const rep = +jb.dataset.jump, loc = rows[rep] ? locateIdx(rep) : null; if (!loc) return;
-    setMode('b'); bk = loc[0]; sc = loc[1]; pg = Math.floor(loc[2] / PAGE); renderBrowse();
-    const r = $('browseView').querySelector('.rd[data-i="' + GRP[gOf[rep]].rep + '"]'), card = r && r.closest('.card');
-    if (card) { card.classList.add('jmp'); card.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, 0);
-    return;
-  }
+  if (e.target.closest('.jb')) return;
   const b = e.target.closest('.rd'); if (!b) return;
   const on = gToggle(+b.dataset.i);
   b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
@@ -1941,7 +1968,8 @@ function prRun(root, label) {
   }, 80);
 }
 function prCard(gi, c, chName) {
-  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + renderRow(c.r) + ' <span class="ptakh">' + esc(c.label) + '</span></p></div>';
+  const f1 = narrStart(c.r), f2 = narrEnd(c.r, f1);
+  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + dotEnd(renderRow(c.r, f1, f2)) + ' <span class="ptakh">' + esc(c.label) + '</span></p></div>';
 }
 function prHeads(root, left, fixed) {
   root.querySelectorAll('.pp').forEach((pg) => {
