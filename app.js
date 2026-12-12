@@ -731,9 +731,83 @@ function isnadCut(t) {
 const LABEL_OVR = { 1351: 'البخاري ومسلم وأبي داود' };
 const shortBook = (n) => n.replace(/^صحيح /, '');
 function bookLabel(names) { return names.length < 3 ? names.join(' و') : names.slice(0, -1).join('، ') + ' و' + names[names.length - 1]; }
+// صيغة النسبة المجردة في أول المتن: تُحذف فقط لو النص قبل النقطتين/القوس كله صيغة نسبة محضة
+const OPENER = new Set(['من', 'ما', 'ان', 'انه', 'اني', 'انك', 'اذا', 'لا', 'هل', 'كل', 'اي', 'كيف', 'اما', 'نحن', 'انا', 'مثل', 'خير', 'خياركم', 'افضل', 'افضلكم', 'ثلاثه', 'اثنان', 'اربع', 'جنتان', 'يمين', 'ابو', 'ابي', 'ايها', 'يا']);
+function isOpener(tok) {
+  const w = norm(tok);
+  if (/^ال/.test(w)) return true;
+  if (OPENER.has(w)) return true;
+  if (/\u062A$/.test(tok)) return true;
+  return false;
+}
+const PARTICLES = new Set(['ان', 'انه', 'انها', 'انهم', 'لقد', 'قد', 'ثم', 'بل', 'لا', 'ما', 'من', 'عن', 'في', 'هل', 'الا', 'اما', 'اذ', 'اذا', 'كل', 'بعد', 'قبل', 'حتي', 'لو', 'لما', 'رب', 'كم', 'اي', 'كيف', 'متي', 'اين', 'الذي', 'التي', 'هذا', 'هذه', 'ذلك', 'تلك', 'يا', 'ايها', 'نعم', 'بلي', 'و', 'ف']);
+function isPastVerb(tok) {
+  const w = norm(tok);
+  if (w.length < 3) return false;
+  if (PARTICLES.has(w)) return false;
+  if (/[\u064B\u064C\u064D]$/.test(tok)) return false;
+  if (/[\u064F\u0650]$/.test(tok)) return false;
+  if (/\u062A$/.test(tok)) return false;
+  if (/[\u0649]$|[\u0627]$|[\u0623]$/.test(tok)) return true;
+  if (/^ال/.test(w)) return false;
+  return /[\u0651]?\u064E$|[\u0651]$/.test(tok);
+}
+const EXCLW = new Set(['يوم', 'يوما', 'ذات', 'عشيه', 'غداه', 'ليله', 'ساعه', 'حين', 'عند', 'في', 'عن', 'بين', 'لما', 'بعد', 'قبل', 'ثم', 'قد', 'لنا', 'لي', 'له', 'لها', 'لهم', 'لكم', 'يومئذ', 'حينئذ', 'فذكر', 'فقال', 'فقالت', 'فقام', 'فحدث', 'فانطلق', 'فبينما', 'بينما', 'كان', 'كانت', 'كنت', 'كنا', 'حديثا', 'حديث', 'قولا', 'كلاما', 'ذكرا', 'خطبه', 'موعظه', 'جوابا']);
+const ATTRIB = new Set(['ان', 'انه', 'انها', 'انهم', 'قال', 'قالت', 'قالا', 'قالوا', 'يقول', 'تقول', 'يقولون', 'رسول', 'الله', 'النبي', 'نبي', 'صلي', 'عليه', 'وسلم', 'عن']);
+function attribSkip(t, from) {
+  let p = from || 0;
+  while (p < t.length && /[\s\u200f\u200e]/.test(t[p])) p++;
+  let hasProphet = false, sawColon = false, lastEnd = p, k = 0, said = 0;
+  while (p < t.length && k < 12) {
+    const c = t[p];
+    if (c === '\u00AB' || c === '"') {
+      if (!hasProphet || !(lastEnd === p || sawColon)) return from;
+      if (t.length - p < 8) return from;
+      // لو اللي بعدها كلام الله مباشرة، نسبة الحديث لله مش للنبي: ما تحذفش
+      const nx = t.slice(p + 1, p + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
+      if (/^(قال|يقول|قالت)الله/.test(nx) || /^(قال|يقول)رب/.test(nx)) return from;
+      return p;
+    }
+    if (c === ':' || c === '\u060C') {
+      sawColon = true; p++; lastEnd = p;
+      let z = p;
+      while (z < t.length && /[\s\u200f\u200e]/.test(t[z])) z++;
+      if (z < t.length && (t[z] === '\u00AB' || t[z] === '"')) continue;
+      if (!hasProphet) return from;
+      if (t.length - z < 12) return from;
+      const nx2 = t.slice(z, z + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
+      if (/^(قال|يقول|قالت)الله/.test(nx2) || /^(قال|يقول)رب/.test(nx2)) return from;
+      return z;
+    }
+    if (/[\s\u200f\u200e]/.test(c)) { p++; continue; }
+    let q = p;
+    while (q < t.length && !/[\s\u200f\u200e:,\u00AB"]/.test(t[q])) q++;
+    const tok = t.slice(p, q).replace(/[\u200f\u200e\u061c]/g, '');
+    if (tok.indexOf('\uFDFA') >= 0) { hasProphet = true; p = q; lastEnd = q; k++; continue; }
+    const w = norm(tok);
+    if (!w) { p = q; lastEnd = q; k++; continue; }
+    if (w === 'رسول' || w === 'النبي' || w === 'نبي') hasProphet = true;
+    if (w === 'قال' || w === 'قالت' || w === 'يقول' || w === 'تقول') said++;
+    if (!ATTRIB.has(w)) {
+      if (!hasProphet) return from;
+      if (said >= 2) return from;
+      if (t.length - p < 12) return from;
+      if (/^[لبكفو]/.test(tok) || EXCLW.has(w) || /^وقد|^فقد|^ولقد/.test(w)) return from;
+      if (isPastVerb(tok)) return from;   // فعل فاعله النبي ﷺ: الصيغة لازم تفضل
+      if (!isOpener(tok)) return from;    // ما بنحذفش غير لو البداية جملة قايمة لوحدها
+      if (/^(حدثنا|أخبرنا|أنبأنا|حدثني|أخبرني)$/.test(w)) return from;
+      const rest = norm(t.slice(p, p + 120));
+      if (/حدثنا|اخبرنا|انبانا|حدثني|اخبرني/.test(rest)) return from;
+      return p;
+    }
+    p = q; lastEnd = q; k++;
+  }
+  return from;
+}
 function narrCard(c, n, gi) {
   const rep = c.r, on = c.x.some((r) => gRead(r));
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep) +
+  const nf = attribSkip(rows[rep][0], isnadCut(rows[rep][0]));
+  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + renderRow(rep, nf) +
     ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
     '</div></div></div>';
