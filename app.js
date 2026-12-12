@@ -761,7 +761,7 @@ function attribSkip(t, from) {
   while (p < t.length && k < 12) {
     const c = t[p];
     if (c === '\u00AB' || c === '"') {
-      if (!hasProphet || !(lastEnd === p || sawColon)) return from;
+      if (!hasProphet || !(sawColon || lastEnd === p || t.slice(lastEnd, p).trim() === '')) return from;
       if (t.length - p < 8) return from;
       // لو اللي بعدها كلام الله مباشرة، نسبة الحديث لله مش للنبي: ما تحذفش
       const nx = t.slice(p + 1, p + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
