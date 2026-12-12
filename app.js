@@ -773,7 +773,24 @@ function attribSkip(t, from) {
       let z = p;
       while (z < t.length && /[\s\u200f\u200e]/.test(t[z])) z++;
       if (z < t.length && (t[z] === '\u00AB' || t[z] === '"')) continue;
-      if (!hasProphet) return from;
+      if (!hasProphet) {
+        // بصّة قدام ضيقة: «قال: كان رسول الله ﷺ «…»»
+        const seg = t.slice(z);
+        let txt = '', map = [];
+        for (let i = 0; i < seg.length; i++) {
+          const ch = seg[i], cc = ch.charCodeAt(0);
+          if ((cc >= 0x64B && cc <= 0x652) || cc === 0x670 || cc === 0x640 || cc === 0x200f || cc === 0x200e || cc === 0x200b) continue;
+          txt += ch; map.push(i);
+        }
+        map.push(seg.length);
+        const mh = /^(?:كان|قال|قالت|[\u0627\u0625\u0623]ن(?:ه|ها)?)?\s*(?:رسول|النبي|نبي)\s*(?:الله)?\s*(?:صلى\s*الله\s*عليه\s*وسلم|\uFDFA)?\s*(?:قال|يقول|قالت)?\s*:?\s*[\u00AB"]/.exec(txt);
+        if (!mh) return from;
+        const pos = z + map[mh[0].length - 1];
+        if (t.length - pos < 8) return from;
+        const nx3 = t.slice(pos + 1, pos + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
+        if (/^(قال|يقول|قالت)الله/.test(nx3) || /^(قال|يقول)رب/.test(nx3)) return from;
+        return pos;
+      }
       if (t.length - z < 12) return from;
       const nx2 = t.slice(z, z + 40).replace(/[\s\u200f\u200e\u00AB"]/g, '');
       if (/^(قال|يقول|قالت)الله/.test(nx2) || /^(قال|يقول)رب/.test(nx2)) return from;
