@@ -1291,7 +1291,7 @@ function loadLists() {
       if (idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
       if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
       const ai = aliasOf(f, i);
-      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; } else { changed = true; keepOrphan('lists', it); }
+      if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; } else if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else { changed = true; keepOrphan('lists', it); }
     });
     l.items = out;
   });
@@ -1411,8 +1411,8 @@ function loadNotes() {
     changed = true;
     if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
     const ai = aliasOf(f, i);
-    if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
-    else if (ai !== undefined && idx[ai] !== undefined) NOTES.push([ai, fpr(ai), n[2]]);
+    if (ai !== undefined && idx[ai] !== undefined) NOTES.push([ai, fpr(ai), n[2]]);
+    else if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
     else keepOrphan('notes', n);
   });
   const rcN = remapAll();
