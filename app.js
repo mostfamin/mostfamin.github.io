@@ -211,7 +211,7 @@ function renderRow(i, from, to) {
 }
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
-let rows = [], idx = [], sidx = [], bits = null, nbytes = 0, HID = new Set(), ALIAS = {};
+let rows = [], idx = [], sidx = [], bits = null, nbytes = 0, HID = new Set(), ALIAS = {}, ALT = new Set(), RB = null;
 let STORE_OK = false, bitsDirty = false; // لا كتابة على التخزين قبل اكتمال كل البيانات
 let GRP = [], gOf = [];
 let sel = new Set(), persisted = false;
@@ -293,7 +293,9 @@ async function loadCore() {
   if (hd) HID = new Set(hd);
 }
 async function loadExtra() {
-  const [ix, wk, al] = await Promise.all([getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('alias.json', asJson).catch(() => null)]);
+  const [ix, wk, al, a2, rb] = await Promise.all([getFile('index.json', asJson).catch(() => null), getFile('weak.json', asJson).catch(() => null), getFile('alias.json', asJson).catch(() => null), getFile('alt.json', asJson).catch(() => null), getFile('rebuild1.json', asJson).catch(() => null)]);
+  if (Array.isArray(a2)) ALT = new Set(a2);
+  if (Array.isArray(rb)) RB = rb;
   if (ix) { INDEX = ix; INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); }
   if (wk) WEAK = wk;
   if (al) al.forEach((p) => { if (p && typeof p[0] === 'string' && Array.isArray(p[1])) ALIAS[p[0]] = p[1]; });
@@ -1255,7 +1257,7 @@ const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
 function cardHTML(i, num, extra, loc, mv, gi) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -1742,6 +1744,42 @@ function init(data) {
   idx = rows.map((r) => norm(r[0]));
   sidx = idx.map((t) => (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')));
   buildGroups();
+// ---- ترحيل rebuild1: خريطة المعرّفات القديمة → الجديدة بعد إعادة بناء البخاري ومسلم ----
+const RB_KEY = 'sahih.rebuild1.done';
+function migrateRebuild1() {
+  try {
+    if (!RB || localStorage.getItem(RB_KEY) === '1') return;
+    const map = RB;
+    const saved = localStorage.getItem(KEY) || '';
+    if (saved) {
+      const ob = atob(saved), nb = new Uint8Array(Math.ceil(rows.length / 8));
+      for (let i = 0; i < map.length; i++) {
+        const j = map[i]; if (j == null || j >= rows.length) continue;
+        const by = ob.charCodeAt(i >> 3);
+        if (isNaN(by) || !((by >> (i & 7)) & 1)) continue;
+        nb[j >> 3] |= 1 << (j & 7);
+      }
+      let b = ''; for (let i = 0; i < nb.length; i++) b += String.fromCharCode(nb[i]);
+      localStorage.setItem(KEY, btoa(b));
+    }
+    const no = JSON.parse(localStorage.getItem(NKEY) || 'null');
+    if (no && Array.isArray(no.notes)) {
+      const keep = [];
+      no.notes.forEach((n) => { const j = map[n[0]]; if (j != null && idx[j] !== undefined) keep.push([j, fpr(j), n[2]]); else keepOrphan('notes', n); });
+      localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes: keep }));
+    }
+    const lo = JSON.parse(localStorage.getItem(LKEY) || 'null');
+    if (lo && Array.isArray(lo.lists)) {
+      lo.lists.forEach((l) => {
+        const items = [];
+        (l.items || []).forEach((it) => { const j = map[it[0]]; if (j != null && idx[j] !== undefined) items.push([j, fpr(j)]); else keepOrphan('lists', it); });
+        l.items = items;
+      });
+      localStorage.setItem(LKEY, JSON.stringify(lo));
+    }
+    localStorage.setItem(RB_KEY, '1');
+  } catch (e) {}
+}
 // ---- ترحيل 347: حذف ٥ صفوف (12996، 6338، 16890، 16891، 13182) وإعادة ترقيم ----
 const MIGR_KEY = 'sahih.migr.347';
 const MIGR_DEL = [6337, 12995, 16889, 16890, 13181];
@@ -1770,6 +1808,7 @@ function migrateStores() {
   } catch (e) {}
 }
   migrateStores();
+  migrateRebuild1();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = bitsDirty ? bits : decode(saved);
