@@ -1744,6 +1744,65 @@ function init(data) {
   idx = rows.map((r) => norm(r[0]));
   sidx = idx.map((t) => (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')));
   buildGroups();
+// ---- ترحيل إعادة كتابة المتون (السنن الأربعة): المعرّف ثابت، البصمة بتتغير ----
+// المفضلة والملاحظات محفوظة كـ[rowIndex, أول ٤٠ حرف من المتن, ...]. بعد ما السند يتشال من أول المتن
+// البصمة القديمة مش هتطابق، فبنجددها من المعرّف نفسه (المعرّف مش بيتغير)، وبنرجّع أي حاجة
+// كانت اتحفظت في sahih.orphans.v1 بسبب عدم التطابق.
+const RETEXT_KEY = 'sahih.retext.v1';
+function migrateRetext() {
+  try {
+    if (localStorage.getItem(RETEXT_KEY) === '1') return;
+    let touched = 0;
+    const no = JSON.parse(localStorage.getItem(NKEY) || 'null');
+    const notes = [];
+    if (no && Array.isArray(no.notes)) {
+      no.notes.forEach((n) => {
+        if (!Array.isArray(n) || typeof n[2] !== 'string' || !n[2].trim()) return;
+        const i = n[0];
+        if (typeof i === 'number' && idx[i] !== undefined) { notes.push([i, fpr(i), n[2]]); if (n[1] !== fpr(i)) touched++; }
+        else keepOrphan('notes', n);
+      });
+      localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes }));
+    }
+    const lo = JSON.parse(localStorage.getItem(LKEY) || 'null');
+    if (lo && Array.isArray(lo.lists)) {
+      lo.lists.forEach((l) => {
+        const items = [];
+        (l.items || []).forEach((it) => {
+          if (!Array.isArray(it)) return;
+          const i = it[0];
+          if (typeof i === 'number' && idx[i] !== undefined) { items.push([i, fpr(i)]); if (it[1] !== fpr(i)) touched++; }
+          else keepOrphan('lists', it);
+        });
+        l.items = items;
+      });
+      localStorage.setItem(LKEY, JSON.stringify(lo));
+    }
+    // استرجاع اللي كان اتحفظ كـorphan بسبب عدم تطابق البصمة، ما دام المعرّف لسه موجود
+    const oo = JSON.parse(localStorage.getItem(OKEY) || 'null');
+    if (oo && (Array.isArray(oo.notes) || Array.isArray(oo.lists))) {
+      const backNotes = [], backLists = [], stayNotes = [], stayLists = [];
+      (oo.notes || []).forEach((n) => { if (Array.isArray(n) && typeof n[0] === 'number' && idx[n[0]] !== undefined && typeof n[2] === 'string') backNotes.push([n[0], fpr(n[0]), n[2]]); else stayNotes.push(n); });
+      (oo.lists || []).forEach((it) => { if (Array.isArray(it) && typeof it[0] === 'number' && idx[it[0]] !== undefined) backLists.push([it[0], fpr(it[0])]); else stayLists.push(it); });
+      if (backNotes.length || backLists.length) {
+        const n2 = JSON.parse(localStorage.getItem(NKEY) || '{"v":1,"notes":[]}');
+        const haveN = new Set((n2.notes || []).map((x) => x[0]));
+        backNotes.forEach((n) => { if (!haveN.has(n[0])) { n2.notes.push(n); haveN.add(n[0]); } });
+        localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes: n2.notes }));
+        const l2 = JSON.parse(localStorage.getItem(LKEY) || 'null');
+        if (l2 && Array.isArray(l2.lists) && l2.lists.length) {
+          const fav = l2.lists[0];
+          const haveL = new Set((fav.items || []).map((x) => x[0]));
+          backLists.forEach((it) => { if (!haveL.has(it[0])) { fav.items.push(it); haveL.add(it[0]); } });
+          localStorage.setItem(LKEY, JSON.stringify(l2));
+        }
+        oo.notes = stayNotes; oo.lists = stayLists;
+        localStorage.setItem(OKEY, JSON.stringify(oo));
+      }
+    }
+    localStorage.setItem(RETEXT_KEY, '1');
+  } catch (e) {}
+}
 // ---- ترحيل rebuild1: خريطة المعرّفات القديمة → الجديدة بعد إعادة بناء البخاري ومسلم ----
 const RB_KEY = 'sahih.rebuild1.done';
 function migrateRebuild1() {
@@ -1809,6 +1868,7 @@ function migrateStores() {
 }
   migrateStores();
   migrateRebuild1();
+  migrateRetext();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
   bits = bitsDirty ? bits : decode(saved);
