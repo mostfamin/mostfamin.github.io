@@ -498,3 +498,9 @@
 - salawat all-books file: 487 rows | applied 470 (166 exact + 304 transformed) | skipped 17 (logged)
 - remaining standard salawat phrase in the dataset: 0 occurrences / 0 rows
 - gate 14 pass / 0 fail | chunks 8
+## v550 - spelling in Tirmidhi/Nasai/Abu Dawud + salawat variant + two split rows
+- spelling_other_books: 487 rows | applied 487 (470 exact + 17 transformed) | skipped 0
+- salawat_variant: 2 rows | applied 2 (exact)
+- split_rows_proposal: 2 rows | applied 2 (exact)
+- remaining standard salawat phrase: 0 occurrences / 0 rows
+- gate 14 pass / 0 fail | chunks 8
