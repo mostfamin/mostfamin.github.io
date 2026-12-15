@@ -482,3 +482,7 @@
 - راجعت 556 صف بيبدأوا بـ«حدثنا/أخبرنا/عن». **3 صفوف** بس فيهم سند واضح والمتن بعده سليم: 11976 و12435 و14440 (مسلم) — اقصّ السند وسيب المتن «عن النبي ﷺ بمثل حديث …».
 - **553 صف اتسابوا**: 520 منهم سند من غير متن بعده أصلًا (لو قصّينا هيبقى الصف فاضي)، 27 بدايتهم كلام صحابي/متن مش سند، 5 المتن الباقي أقل من ٤٠ حرف، 1 بدايته حكاية مش سند.
 - كل صف اتسجل بقراره وسببه في `/downloads/isnad-review.csv`.
+## v546 - Nasa'i audit: salawat phrase -> salawat glyph
+- 3,097 places in 2,446 rows converted.
+- 89 audited rows have no phrase left.
+- letter check: removing the phrase letters returns the original letter sequence; 0 failures.
