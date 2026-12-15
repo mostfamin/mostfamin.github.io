@@ -960,8 +960,8 @@ function narrCard(c, n, gi) {
   let body = '';
   c.wl.forEach((w, j) => {
     const rep = w[0], f = narrStart(rep), e = narrEnd(rep, f), q = trimQuote(rows[rep][0], f, e);
-    const num = j === 0 ? '<span class="num">' + ar(n) + '. </span>'
-      : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '- </span>' : '');
+    const num = j === 0 ? '<span class="num">' + ar(n) + '.\u00A0</span>'
+      : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '-\u00A0</span>' : '');
     body += '<p class="matn">' + num + renderRow(rep, q[0], q[1]) + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
