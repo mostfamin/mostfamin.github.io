@@ -1724,7 +1724,7 @@ function init(data) {
 // المفضلة والملاحظات محفوظة كـ[rowIndex, أول ٤٠ حرف من المتن, ...]. بعد ما السند يتشال من أول المتن
 // البصمة القديمة مش هتطابق، فبنجددها من المعرّف نفسه (المعرّف مش بيتغير)، وبنرجّع أي حاجة
 // كانت اتحفظت في sahih.orphans.v1 بسبب عدم التطابق.
-const RETEXT_KEY = 'sahih.retext.v5';
+const RETEXT_KEY = 'sahih.retext.v6';
 function migrateRetext() {
   try {
     if (localStorage.getItem(RETEXT_KEY) === '1') return;
