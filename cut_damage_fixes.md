@@ -490,3 +490,6 @@
 - rows in file: 1,873 | applied: 1,799 (1,526 exact + 273 transformed and letter-verified, of which 105 rows had compiler remarks trimmed earlier) | skipped: 74 (logged, untouched)
 - letter fixes used: 180 | salawat phrase -> glyph as audited
 - gate: 14 pass / 0 fail | chunks rebuilt: 8
+## v548 - salawat audit Bukhari/Muslim/Ibn Majah
+- rows 355 | applied 343 | skipped 12 (logged)
+- gate 14 pass / 0 fail | chunks 8
