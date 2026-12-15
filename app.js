@@ -1028,7 +1028,7 @@ async function openNarr() {
     NCH = [{ ch: 0, i: 0, n: NG.length }];
     NGSTAT = { cards: cards, absorbed: 0, groups: NG.length };
   }
-  if (bk === 99) { renderNarr(); prIdxStart(); }
+  if (bk === 99) { renderNarr(); }
 }
 const digits = (s) => s.replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 1776);
 function nrange(k) {
@@ -2213,7 +2213,7 @@ function prCard(gi, c, chName) {
     const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
     inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + renderRow(rep, q[0], q[1]) + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
   });
-  return '<div class="pc" data-ch="">' + inner + '</div>';
+  return '<div class="pc" data-h="' + gi + '">' + inner + '</div>';
 }
 function prHeads(root, left, fixed) {
   root.querySelectorAll('.pp').forEach((pg) => {
@@ -2263,28 +2263,31 @@ function printPart(p, idxOk) {
   prFill(croot, blocks, '<span>صحيح الكتب الستة</span><span></span>');
   prHeads(croot, 'صحيح الكتب الستة');
   const cpages = Array.from(croot.querySelectorAll('.pp'));
-  const pageOf = new Map();
-  cpages.forEach((pg, i) => { pg.querySelectorAll('.pc[data-ch]').forEach((el) => { if (!pageOf.has(el.dataset.ch)) pageOf.set(el.dataset.ch, i + 1); }); });
+  const pageRanges = [];
+  cpages.forEach((pg, i) => {
+    const hs = Array.prototype.map.call(pg.querySelectorAll('.pc[data-h]'), (el) => +el.dataset.h).filter((x) => x > 0);
+    if (hs.length) pageRanges.push([Math.min.apply(null, hs), Math.max.apply(null, hs), i + 1]);
+  });
+  const pageOfH = (h) => { for (const r of pageRanges) { if (h >= r[0] && h <= r[1]) return r[2]; } return 0; };
   // فهرس الكتاب كله: كل باب ورقمه في الجزء، والصفحة بالظبط للجزء اللي بنطبعه
-  const allCh = [];
-  let lastCh = -1;
-  for (let i = 0; i < total; i++) {
-    const ch = NG[seq[i]][0];
-    if (ch !== lastCh) { allCh.push([ch, i]); lastCh = ch; }
-  }
+  const blocks100 = [];
+  for (let i = 0; i < total; i += 100) blocks100.push(i);
   const cmap = prIdxLoad();
   const idxMissing = !cmap;
-  const mkIdx = (withPages, off) => (idxNote ? [idxNote] : []).concat(allCh.map(([ch, i]) => {
-    const here = Math.floor(i / PARTSIZE) + 1 === p + 1;
-    const c = cmap && cmap[NARR.chaps[ch]];
-    const part = c ? c[0] : Math.floor(i / PARTSIZE) + 1;
-    const pg = withPages ? (here ? ar((off || 0) + (pageOf.get(NARR.chaps[ch]) || 1)) : (c ? ar(c[1]) : '')) : '';
-    return '<div class="pix"><span class="pixn">' + esc(NARR.chaps[ch]) + '</span><span class="pixr">' + esc('الجزء ' + ar(part)) + (here ? ' · من ' + ar(i - p * PARTSIZE + 1) : '') + '</span><span class="pixp">' + pg + '</span></div>';
-  }));
+  const mkIdx = (withPages, off) => blocks100.map((i) => {
+    const nx = Math.min(total, i + 100);
+    const part = Math.floor(i / PARTSIZE) + 1;
+    const here = part === p + 1;
+    const pg = withPages ? (here ? ar((off || 0) + pageOfH(i + 1)) : '') : '';
+    return '<div class="pix"><span class="pixn">' + esc('الأحاديث ' + ar(i + 1) + '–' + ar(nx)) + '</span><span class="pixr">' + esc('الجزء ' + ar(part)) + (here ? ' · من ' + ar(i - p * PARTSIZE + 1) : '') + '</span><span class="pixp">' + pg + '</span></div>';
+  });
   const idxNote = idxMissing ? '<div class="pixnote">أرقام صفحات باقي الأجزاء مش متاحة دلوقتي (حساب الفهرس ما خلصش). أرقام الأبواب في الجزء ده مظبوطة.</div>' : '';
-  const nIdx = prFill(iroot, mkIdx(false, 0), '<span>صحيح الكتب الستة</span><span></span>');
-  const offset = 1 + nIdx;
-  prFill(iroot, mkIdx(true, offset), '<span>صحيح الكتب الستة</span><span></span>');
+  let nIdx = 0;
+  try {
+    nIdx = prFill(iroot, mkIdx(false, 0), '<span>صحيح الكتب الستة</span><span></span>');
+    const offset = 1 + nIdx;
+    prFill(iroot, mkIdx(true, offset), '<span>صحيح الكتب الستة</span><span></span>');
+  } catch (e) { iroot.innerHTML = ''; nIdx = 0; }
   iroot.querySelectorAll('.pp').forEach((pg) => { const h = pg.querySelector('.phead'); if (h) h.innerHTML = '<span>صحيح الكتب الستة</span><span>' + esc('فهرس الجزء ' + ar(p + 1)) + '</span>'; });
   const all = root.querySelectorAll('.pp');
   all.forEach((pg, i) => { const f = pg.querySelector('.pf'); if (f) f.innerHTML = '<span>' + esc('الجزء ' + ar(p + 1)) + '</span><span>' + ar(i + 1) + ' / ' + ar(all.length) + '</span>'; });
