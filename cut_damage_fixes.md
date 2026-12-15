@@ -493,3 +493,8 @@
 ## v548 - salawat audit Bukhari/Muslim/Ibn Majah
 - rows 355 | applied 343 | skipped 12 (logged)
 - gate 14 pass / 0 fail | chunks 8
+## v549 - spelling fixes + salawat audit all books
+- spelling file: 10 rows | applied 10 (4 exact + 6 transformed) | skipped 0
+- salawat all-books file: 487 rows | applied 470 (166 exact + 304 transformed) | skipped 17 (logged)
+- remaining standard salawat phrase in the dataset: 0 occurrences / 0 rows
+- gate 14 pass / 0 fail | chunks 8
