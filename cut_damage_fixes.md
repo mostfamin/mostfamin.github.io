@@ -486,3 +486,7 @@
 - 3,097 places in 2,446 rows converted.
 - 89 audited rows have no phrase left.
 - letter check: removing the phrase letters returns the original letter sequence; 0 failures.
+## v547 - Abu Dawud audit applied
+- rows in file: 1,873 | applied: 1,799 (1,526 exact + 273 transformed and letter-verified, of which 105 rows had compiler remarks trimmed earlier) | skipped: 74 (logged, untouched)
+- letter fixes used: 180 | salawat phrase -> glyph as audited
+- gate: 14 pass / 0 fail | chunks rebuilt: 8
