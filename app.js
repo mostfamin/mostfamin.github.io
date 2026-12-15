@@ -519,6 +519,7 @@ function setMode(m) {
 }
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
 let NARR = null, NG = [], npg = 0, nch = -1, NCH = [], NSEL = -1;
+let ROWGI = new Map();
 const OK_ORDER = 'sahih.narr.order.v1';
 let UORD = {};
 try { UORD = JSON.parse(localStorage.getItem(OK_ORDER) || '{}') || {}; } catch (e) { UORD = {}; }
@@ -933,15 +934,38 @@ function narrStart(rep) {
   }
   return propSkip(t, nf);
 }
+function wbooks(rs) {
+  const order = BOOK_NAMES, names = [];
+  rs.forEach((r) => {
+    String(rows[r][1] || '').split('\u060C').forEach((x) => {
+      x = String(x || '').replace(/^صحيح\s+/, '').trim();
+      if (x && names.indexOf(x) < 0) names.push(x);
+    });
+  });
+  names.sort((a, b) => {
+    const ia = order.findIndex((n) => a.indexOf(n) >= 0), ib = order.findIndex((n) => b.indexOf(n) >= 0);
+    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib);
+  });
+  return names.join(' \u00B7 ');
+}
+function trimQuote(t, a, b) {
+  let i = a, j = b;
+  while (i < j && /[\s\u200f\u200e]/.test(t[i])) i++;
+  while (j > i && /[\s\u200f\u200e]/.test(t[j - 1])) j--;
+  if (t[i] === '\u00AB' && t[j - 1] === '\u00BB') { i++; j--; }
+  return [i, j];
+}
 function narrCard(c, n, gi) {
-  const rep = c.r, on = c.x.some((r) => gRead(r));
-  const nf2 = narrStart(rep);
-  const nt2 = narrEnd(rep, nf2);
-  const mh = renderRow(rep, nf2, nt2);
-  const mh2 = dotEnd(mh);
-  return '<div class="card nrw' + (on ? ' read' : '') + '"><p class="matn">' + (n ? '<span class="num">' + ar(n) + '- </span>' : '') + mh2 +
-    ' <span class="takh">' + esc(c.label) + '</span></p><div class="foot2"><div class="acts">' + lbBtn(rep) +
-    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '"' + (c.x.length > 1 ? ' data-x="' + c.x.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button>' +
+  const on = c.all.some((r) => gRead(r));
+  let body = '';
+  c.wl.forEach((w, j) => {
+    const rep = w[0], f = narrStart(rep), e = narrEnd(rep, f), q = trimQuote(rows[rep][0], f, e);
+    const num = j === 0 ? '<span class="num">' + ar(n) + '. </span>'
+      : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '- </span>' : '');
+    body += '<p class="matn">' + num + renderRow(rep, q[0], q[1]) + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
+  });
+  return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
+    '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
     '</div></div></div>';
 }
 function gSetMany(list) {
@@ -983,48 +1007,26 @@ async function openNarr() {
   if (!NARR) {
     v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
     try { NARR = await getFile('narr.json', asJson); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
-    const seen = new Set(); NG = []; NCH = [];
-    NARMAX = 0; NARR.g.forEach(([ch, rs]) => rs.forEach((r) => { if (r > NARMAX) NARMAX = r; })); NARMAX += 1;
-    const order = BOOK_NAMES;
-    const setLabel = (c) => { c.label = bookLabel(order.filter((n) => c.have.has(n)).map(shortBook)); if (LABEL_OVR[c.r]) c.label = LABEL_OVR[c.r]; };
-    NARR.g.forEach(([ch, rs]) => {
-      const reps = [];
-      rs.forEach((r) => { if (r >= rows.length || HID.has(r)) return; const g = gOf[r]; if (g < 0 || seen.has(g)) return; seen.add(g); reps.push(GRP[g].rep); });
-      if (!reps.length) return;
-      // الترتيب جوه الحديث الواحد: كتب السنة بالترتيب، وبعدها رقم الصف
-      reps.sort((a, b) => (order.findIndex((n) => rows[a][1].includes(n)) - order.findIndex((n) => rows[b][1].includes(n))) || a - b);
-      const by = new Map(), cards = [];
-      reps.forEach((r) => {
-        const rg = narrRange(rows[r][0]), txt = rows[r][0].slice(rg[0], rg[1]);
-        const k = keyOf(txt) || ('#' + r);
-        if (by.has(k)) by.get(k).x.push(r); else { const c = { r: r, x: [r], key: k }; by.set(k, c); cards.push(c); }
+    NG = []; NCH = [];
+    NARMAX = 0;
+    NARR.g.forEach(([ch, cs]) => cs.forEach((ws) => ws.forEach((rs) => rs.forEach((r) => { if (r > NARMAX) NARMAX = r; }))));
+    NARMAX += 1;
+    ROWGI = new Map();
+    NARR.g.forEach(([ch, cs]) => {
+      cs.forEach((ws) => {
+        const wl = [];
+        ws.forEach((rs) => { const vis = rs.filter((r) => r < rows.length && !HID.has(r)); if (vis.length) wl.push(vis); });
+        if (!wl.length) return;
+        const all = [].concat.apply([], wl);
+        const card = { wl: wl, all: all, r: wl[0][0] };
+        NG.push([ch, [card]]);
       });
-      cards.forEach((c) => {
-        const have = new Set(); c.x.forEach((r) => GRP[gOf[r]].rows.forEach((q) => order.forEach((n) => { if (rows[q][1].includes(n)) have.add(n); })));
-        c.have = have; c.abs = 0; setLabel(c);
-      });
-      NG.push([ch, cards]);
     });
-    // دمج المتن المتطابق على مستوى الكتاب: يظهر مرة واحدة، وتخريجه يتجمع
-    const seenK = new Map(), out = [];
-    NG.forEach(([ch, cards]) => {
-      const keep = [];
-      cards.forEach((c) => {
-        const hit = seenK.get(c.key);
-        if (hit) { c.have.forEach((n) => hit.have.add(n)); hit.abs += 1 + (c.abs || 0); setLabel(hit); }
-        else { seenK.set(c.key, c); keep.push(c); }
-      });
-      if (keep.length) out.push([ch, keep]);
-    });
-    NG = out; NCH = [];
-    let cards = 0, abs = 0;
-    NG.forEach(([ch, cs], i) => {
-      if (!NCH.length || NCH[NCH.length - 1].ch !== ch) NCH.push({ ch: ch, i: i, n: 0 });
-      NCH[NCH.length - 1].n++;
-      cards += cs.length;
-      cs.forEach((c) => { abs += (c.abs || 0); });
-    });
-    NGSTAT = { cards: cards, absorbed: abs, groups: NG.length };
+    NG.forEach((cs, gi) => { cs[1][0].all.forEach((r) => { if (!ROWGI.has(r)) ROWGI.set(r, gi); }); });
+    let cards = 0;
+    NG.forEach(([ch, cs]) => { cards += cs.length; });
+    NCH = [{ ch: 0, i: 0, n: NG.length }];
+    NGSTAT = { cards: cards, absorbed: 0, groups: NG.length };
   }
   if (bk === 99) { renderNarr(); prIdxStart(); }
 }
@@ -1109,47 +1111,18 @@ function moveSel(dir) {
 }
 function renderNarr() {
   const v = $('browseView');
-  document.body.classList.toggle('ord', nch >= 0);
-  const total = NG.length;
-  let h = '';
-  if (nch === -1) {
-    h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">صحيح الكتب الستة</h2>';
-    h += '<p class="muted">' + ar(total) + ' حديثًا بكل رواياته · ' + ar(NCH.length) + ' بابًا</p>' +
-      '<div class="nbar"><button type="button" class="chip on" data-act="pall">طباعة الكتاب PDF</button></div>' +
-      '<ol class="slist">' + NCH.map((c, k) => '<li><button type="button" class="sitem" data-nch="' + k + '"><span class="sn">' + ar(k + 1) + '</span><span class="sname">' + esc(NARR.chaps[c.ch]) + '</span><span class="ssub">' + ar(c.n) + '</span></button></li>').join('') + '</ol>';
-    v.innerHTML = h; decorNotes(v); return;
-  }
-  if (nch === -2) {
-    const parts = Math.ceil(total / PARTSIZE);
-    h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">طباعة الكتاب</h2><p class="muted">الكتاب كامل على ' + ar(parts) + ' أجزاء، كل جزء ' + ar(PARTSIZE) + ' حديث، ملف PDF لوحده بغلاف وفهرس وترقيم صفحات.</p><ol class="slist">';
-    for (let p = 0; p < parts; p++) {
-      const a = p * PARTSIZE, z = Math.min(total, a + PARTSIZE);
-      h += '<li><button type="button" class="sitem" data-part="' + p + '"><span class="sn">' + ar(p + 1) + '</span><span class="sname">الجزء ' + ar(p + 1) + '</span><span class="ssub">من ' + ar(a + 1) + ' إلى ' + ar(z) + '</span></button></li>';
-    }
-    h += '</ol>';
-    v.innerHTML = h; decorNotes(v); return;
-  }
-  const c = NCH[nch], [a, z] = nrange(nch), ids = chIds(nch), list = ids.length, np = Math.max(1, Math.ceil(list / NPAGE));
+  const total = NG.length, np = Math.max(1, Math.ceil(total / NPAGE));
   if (npg >= np) npg = np - 1;
   if (npg < 0) npg = 0;
-  const moved = !!UORD[nch];
-  h += '<button type="button" class="back" data-act="nlist">› صحيح الكتب الستة</button><h2 class="bh">' + esc(NARR.chaps[c.ch]) + '</h2>' +
-    '<p class="muted">' + ar(list) + ' حديثًا · الصفحة ' + ar(npg + 1) + ' من ' + ar(np) + (moved ? ' · ترتيبك محفوظ' : '') + '</p>' +
-    '<div class="nbar"><button type="button" class="chip" data-act="ordsave">حفظ</button>' +
-    (moved ? '<button type="button" class="chip" data-act="resord" data-k="' + nch + '">إرجاع الترتيب الأصلي</button>' : '') + '</div>';
-  const page = ids.slice(npg * NPAGE, (npg + 1) * NPAGE);
-  page.forEach((gi, k) => {
-    const [ch, cards] = NG[gi];
-    h += '<article class="ngrp' + (gi === NSEL ? ' sel' : '') + '" data-gi="' + gi + '"><p class="ngn">' + (npg * NPAGE + k + 1).toLocaleString('ar-EG', { useGrouping: false }) + '.</p>' + cards.map((cc, j) => narrCard(cc, cards.length > 1 ? j + 1 : 0, gi)).join('') + '</article>';
-    if (k < page.length - 1) h += '<div class="mvsep"><button type="button" class="mvsw" aria-label="بدّل الحديثين المتجاورين" title="بدّل الحديثين"><span>▲</span><span>▼</span></button></div>';
-  });
-  const selPos = NSEL >= 0 ? ids.indexOf(NSEL) + 1 : 0;
-  h += '<div id="ordbar"><button type="button" class="ob" data-ord="up" aria-label="حرّك الحديث المختار لأعلى"' + (selPos ? '' : ' disabled') + '>▲</button>' +
-    '<span class="onum">' + (selPos ? 'الحديث ' + selPos.toLocaleString('ar-EG', { useGrouping: false }) + ' من ' + ar(ids.length) : 'اضغط حديثًا لتحديده') + '</span>' +
-    '<button type="button" class="ob" data-ord="dn" aria-label="حرّك الحديث المختار لأسفل"' + (selPos ? '' : ' disabled') + '>▼</button></div>';
-  h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">‹ السابق</button>' : '<span></span>') +
-    '<label class="pj"><span class="muted">صفحة</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="رقم الصفحة، اكتب الرقم واضغط Enter" value="' + (npg + 1) + '"><span class="muted">من ' + ar(np) + '</span></label>' +
-    (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">التالي ›</button>' : '<span></span>') + '</div>';
+  let h = '<div class="nbar"><button type="button" class="chip on" data-act="pall">\u0637\u0628\u0627\u0639\u0629 \u0627\u0644\u0643\u062A\u0627\u0628 PDF</button></div>';
+  h += '<p class="muted">' + ar(total) + ' \u062D\u062F\u064A\u062B\u064B\u0627 \u00B7 \u0627\u0644\u0635\u0641\u062D\u0629 ' + ar(npg + 1) + ' \u0645\u0646 ' + ar(np) + '</p>';
+  for (let i = npg * NPAGE; i < Math.min(total, (npg + 1) * NPAGE); i++) {
+    const cs = NG[i];
+    h += '<article class="ngrp" data-gi="' + i + '">' + cs[1].map((cc) => narrCard(cc, i + 1, i)).join('') + '</article>';
+  }
+  h += '<div class="pager pjump">' + (npg > 0 ? '<button type="button" class="chip" data-act="nprev">\u2039 \u0627\u0644\u0633\u0627\u0628\u0642</button>' : '<span></span>') +
+    '<label class="pj"><span class="muted">\u0635\u0641\u062D\u0629</span><input id="pgIn" class="pgin" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" aria-label="\u0631\u0642\u0645 \u0627\u0644\u0635\u0641\u062D\u0629" value="' + (npg + 1) + '"><span class="muted">\u0645\u0646 ' + ar(np) + '</span></label>' +
+    (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">\u0627\u0644\u062A\u0627\u0644\u064A \u203A</button>' : '<span></span>') + '</div>';
   v.innerHTML = h; decorNotes(v);
 }
 $('browseView').addEventListener('keydown', (e) => {
@@ -1545,9 +1518,12 @@ document.addEventListener('click', (e) => {
   const jb = e.target.closest('.jb'); if (!jb) return;
   const rep = +jb.dataset.jump, loc = rows[rep] ? locateIdx(rep) : null;
   if (!loc) { jb.hidden = true; toast('مفيش موضع للحديث ده في الفهرس'); return; }
-  setMode('b'); bk = loc[0]; sc = loc[1]; pg = Math.floor(loc[2] / PAGE); renderBrowse();
-  const r = $('browseView').querySelector('.rd[data-i="' + GRP[gOf[rep]].rep + '"]'), card = r && r.closest('.card');
-  if (card) { card.classList.add('jmp'); card.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, 0);
+  setMode('b'); bk = 99; nch = -1; npg = Math.floor(loc[2] / NPAGE); NSEL = -1; openNarr();
+  setTimeout(() => {
+    let hit = null;
+    ordArts().forEach((a) => { const cs = NG[+a.dataset.gi]; if (!hit && cs && cs[1][0].all.indexOf(repOf(rep)) >= 0) hit = a; });
+    if (hit) { hit.classList.add('jmp'); hit.scrollIntoView({ block: 'center' }); } else window.scrollTo(0, 0);
+  }, 150);
 });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('.hb, .cb, .sb'); if (!b) return;
@@ -1900,18 +1876,11 @@ $('exact').addEventListener('change', search);
 $('sort').addEventListener('change', () => { sortMode = $('sort').value; spg = 0; search(); });
 // locate a hadith inside الفهرس: [book, section, position in that section's card list]
 function locateIdx(rep) {
-  const g = gOf[rep], want = g >= 0 ? g : -2, order = [], bi = BOOK_NAMES.findIndex((n) => rows[rep][1].includes(n));
-  if (bi >= 0) order.push(bi);
-  INDEX.forEach((b, k) => { if (k !== bi) order.push(k); });
-  for (let pass = 0; pass < 2; pass++) for (const b of order) {
-    const secs = INDEX[b] && INDEX[b].secs; if (!secs) continue;
-    for (let j = 0; j < secs.length; j++) {
-      if (pass === 0 && secs[j][1].indexOf(rep) < 0) continue;
-      const seen = new Set(); let p = 0;
-      for (const i of secs[j][1]) { const q = gOf[i]; if (q < 0 || seen.has(q)) continue; seen.add(q); if (q === want) return [b, j, p]; p++; }
-    }
-  }
-  return null;
+  const want = repOf(rep);
+  let gi = ROWGI.get(want);
+  if (gi === undefined) gi = ROWGI.get(rep);
+  if (gi === undefined) return null;
+  return ['n', 0, gi];
 }
 $('list').addEventListener('click', (e) => {
   if (e.target.closest('.jb')) return;
@@ -2238,8 +2207,13 @@ function prRun(root, label) {
   }, 80);
 }
 function prCard(gi, c, chName) {
-  const f1 = narrStart(c.r), f2 = narrEnd(c.r, f1);
-  return '<div class="pc" data-ch="' + esc(chName || '') + '"><p class="pmatn"><span class="pnum">' + ar(gi) + '.</span> ' + dotEnd(renderRow(c.r, f1, f2)) + ' <span class="ptakh">' + esc(c.label) + '</span></p></div>';
+  let inner = '';
+  c.wl.forEach((w, j) => {
+    const rep = w[0], f1 = narrStart(rep), f2 = narrEnd(rep, f1), q = trimQuote(rows[rep][0], f1, f2);
+    const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
+    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + renderRow(rep, q[0], q[1]) + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
+  });
+  return '<div class="pc" data-ch="">' + inner + '</div>';
 }
 function prHeads(root, left, fixed) {
   root.querySelectorAll('.pp').forEach((pg) => {
