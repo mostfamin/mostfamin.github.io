@@ -1529,8 +1529,8 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv'
 function rbBtn(i) {
   return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5"/><path d="M12 17.8v.2"/></svg></button>';
 }
-// ---- report a problem: in-app form -> ntfy.sh topic (read by the maintainer); queued while offline ----
-const RP_ENDPOINT = 'https://ntfy.sh/';
+// ---- report a problem: in-app form -> public ntfy topic (read by the maintainer); queued while offline ----
+const RP_HOSTS = ['https://ntfy.envs.net/', 'https://ntfy.adminforge.de/', 'https://ntfy.mzte.de/'];
 const RP_TOPIC = 'sahih-reports-ZeZe4rA2mFiijGBVUJ8xOfW2';
 const RQKEY = 'sahih.reports.q';
 const RTS = 'sahih.reports.ts';
@@ -1538,10 +1538,19 @@ let rpI = -1;
 function rpQueue() { try { return JSON.parse(localStorage.getItem(RQKEY) || '[]'); } catch (e) { return []; } }
 function rpSave(q) { try { localStorage.setItem(RQKEY, JSON.stringify(q)); } catch (e) {} }
 async function rpPost(r) {
-  const res = await fetch(RP_ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg }) });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok || !j.id) throw new Error(j.error || ('HTTP ' + res.status));
+  const body = JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg });
+  let last = null;
+  for (const host of RP_HOSTS) {
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 8000);
+    try {
+      const res = await fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: ac.signal });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.id) { clearTimeout(tm); return; }
+      last = new Error(j.error || ('HTTP ' + res.status));
+    } catch (e) { last = e; } finally { clearTimeout(tm); }
+  }
+  throw last || new Error('no report endpoint reachable');
 }
 let rpBusy = false;
 async function rpFlush() {

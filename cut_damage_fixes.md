@@ -541,3 +541,10 @@
 - app.js: the offline message now appears only when navigator.onLine === false (queued for later, as before)
 - app.js: when the network is up but the report endpoint refuses, the report is handed to the OS share sheet (navigator.share) or copied to the clipboard, and the dialog says so; the form stays open and usable
 - no data or search change | gate 14 pass / 0 fail | chunks 8
+
+## v556 - report channel: browser delivery restored on ntfy mirrors
+- cause carried from v555: ntfy.sh rejects every cross-site browser request (403, Sec-Fetch-Site: cross-site); no client-side workaround exists
+- app.js: RP_HOSTS tries ntfy.envs.net, then ntfy.adminforge.de, then ntfy.mzte.de (8 s each), then the v555 share/copy fallback
+- index.html: connect-src now lists the three mirrors instead of ntfy.sh
+- browser test: 3 of 3 mirrors accepted the POST and the message was read back from each topic
+- no data or search change | gate 14 pass / 0 fail | chunks 8
