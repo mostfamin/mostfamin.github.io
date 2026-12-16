@@ -553,3 +553,9 @@
 - v556 posted to the first mirror that answered; the e2e test report was unreadable on ntfy.envs.net two minutes later, so one copy is not enough
 - app.js: rpPost fires at all three mirrors in parallel (8 s each) and succeeds if at least one accepted the report; the share/copy fallback still runs only when none did
 - no data or search change | gate 14 pass / 0 fail | chunks 8
+
+## v558 - report 20030: isnad and imam speech moved to the takhreej line
+- app.js: TAIL_AT = { 20030: 386 } and tailIn() cut the row at «حَدَّثَنَا مُحَمَّدُ بْنُ بَشَّارٍ» and render the remainder inside the takhreej span (book pages, narr cards, print)
+- app.js: tailFix() vocalises «إِسْمَاعِيلَ» (3x) and «أُمِّ سَلَمَةَ» (1x) inside that tail only
+- letters unchanged: matn + tail letters equal the original row letters; 0 letters added or removed; display only, data.gz untouched
+- no data or search change | gate 14 pass / 0 fail | chunks 8
