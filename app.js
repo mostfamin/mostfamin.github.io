@@ -954,7 +954,7 @@ function wbooks(rs) {
     const ia = order.findIndex((n) => a.indexOf(n) >= 0), ib = order.findIndex((n) => b.indexOf(n) >= 0);
     return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib);
   });
-  return names.join(' \u00B7 ');
+  return names.join('\u060C ');
 }
 function trimQuote(t, a, b) {
   let i = a, j = b;
@@ -1133,13 +1133,30 @@ function renderNarr() {
     (npg < np - 1 ? '<button type="button" class="chip on" data-act="nnext">\u0627\u0644\u062A\u0627\u0644\u064A \u203A</button>' : '<span></span>') + '</div>';
   v.innerHTML = h; decorNotes(v);
 }
+// عدد صفحات العرض الحالي: القسم الموحد بيحسب من NG، والكتاب من عدد بطاقات الباب
+function pgTotal() {
+  if (bk === 99) return NG.length;
+  const c = NCH[nch];
+  return c ? c.n : 0;
+}
+// الانتقال لصفحة مكتوبة: يقبل ١..آخر صفحة، وأي حاجة تانية بترجّع الحقل لقيمته
+function pgJump(el) {
+  const total = pgTotal();
+  if (!total) { el.value = npg + 1; return; }
+  const np = Math.max(1, Math.ceil(total / NPAGE)), n = parseInt(digits(el.value), 10);
+  if (!(n >= 1) || n > np) { el.value = npg + 1; return; }
+  if (n - 1 === npg) { el.value = npg + 1; return; }
+  npg = n - 1; renderNarr(); window.scrollTo(0, 0);
+}
 $('browseView').addEventListener('keydown', (e) => {
-  if (e.target.id !== 'pgIn' || e.key !== 'Enter') return;
+  if (e.target.id !== 'pgIn') return;
+  if (e.key !== 'Enter') return;
   e.preventDefault();
-  const c = NCH[nch]; if (!c) return;
-  const np = Math.max(1, Math.ceil(c.n / NPAGE)), n = parseInt(digits(e.target.value), 10);
-  if (!(n >= 1)) { e.target.value = npg + 1; return; }
-  npg = Math.min(n, np) - 1; renderNarr(); window.scrollTo(0, 0);
+  pgJump(e.target);
+});
+$('browseView').addEventListener('focusout', (e) => {
+  if (e.target.id !== 'pgIn') return;
+  pgJump(e.target);
 });
 $('browseView').addEventListener('focusin', (e) => { if (e.target.id === 'pgIn') e.target.select(); });
 $('tabS').addEventListener('click', () => setMode('s'));

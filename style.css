@@ -315,7 +315,7 @@ html.dark .nbar .chip.on{background:#2f7f73;border-color:#2f7f73}
 
 /* ---- التخريج على نفس السطر + تقليل الفراغ بين البطاقات + أزرار الترتيب ---- */
 .nrw .matn{margin:0 0 2px}
-.nrw .takh{color:#1b5e3b;font-size:.8em;font-weight:400;white-space:nowrap;margin-inline-start:.3em}
+.nrw .takh{color:#1b5e3b;font-size:13px;font-weight:400;font-family:inherit;line-height:1.7;white-space:nowrap;margin-inline-start:.3em}
 html.dark .nrw .takh{color:#7fc9a8}
 .ngrp{margin:5px 0;padding:2px 8px 4px;border-radius:10px}
 .ngrp .card{padding:3px 0}

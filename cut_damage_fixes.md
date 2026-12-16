@@ -511,3 +511,10 @@
 - rows now shown in full instead of a stub: 1,084 | rows whose visible text got shorter: 0
 - sweep: 3,530 cards x 5 font sizes (16/18/20/22/24px) x 360/430 x light/dark = 0 clipped | print part 1: 88 pages, 0 overflowing
 - text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
+
+## v552 - page jump input + takhreej line
+- app.js: page-number box now jumps on Enter and on blur; accepts 1..525, anything else reverts to the current page
+  (root cause: the Enter handler read NCH[nch], which is -1 in the unified section, so it bailed out and did nothing)
+- app.js: takhreej separator is now «،» instead of «·»
+- style.css: .nrw .takh font-size 13px (matches .muted secondary text) and font-family inherit; was .8em (19.2px at level 5)
+- text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
