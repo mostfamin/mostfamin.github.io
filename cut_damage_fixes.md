@@ -582,3 +582,10 @@
 - app.js: prophetTail() ends the blue span at the first chain marker (حدثنا/حدثني/أخبرنا/أخبرني/أنبأنا), at «قال أبو …» / «قال ابن …» / «قال الترمذي/النسائي/ابن ماجه», at «ورواه/وروى/رواه», at «وفي الباب», and at «عن فلان» that follows a sentence end
 - audit over the whole corpus before publishing: sampled rows from all six books that carry prophet speech plus isnad plus imam speech
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v566 - semantic boundary layer for prophet speech (display only)
+- pbounds.js: window.PBOUNDS maps row -> [[start,end],...] in original-text coordinates; 2,949 rows, 3,426 segments; data.gz untouched
+- pbounds_review.csv: 80 rows where the pass was not sure (short segment, overlapping segments) stay exactly as they are
+- app.js: matnHTML() renders the matn from the layer when a row has one; each segment is wrapped in «» + .pq + .pz (a 1.06em step), existing quote marks are not doubled, trailing punctuation stays outside the closing quote
+- the old blue rule (stop at narrator/imam) stays as the second line of defence for rows without a layer entry
+- sw.js caches pbounds.js | gate 14 pass / 0 fail | chunks 8

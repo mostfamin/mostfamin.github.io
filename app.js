@@ -254,6 +254,38 @@ function prophetTail(t) {
   while ((m2 = re2.exec(s2))) { stop(m2.index + (m2[0].length - m2[0].replace(/^[.\u00BB!\s]+/, '').length)); break; }
   return end > a ? [a, end] : null;
 }
+// v566: طبقة حدود كلام النبي ﷺ (pbounds.js) — عرض فقط، النص الأصلي ما يتلمسش
+function pSegs(i) { const b = (typeof PBOUNDS !== 'undefined' && PBOUNDS) ? PBOUNDS[i] : null; return (b && b.length) ? b : null; }
+function wrapPz(html, raw) {
+  const t = raw.trim();
+  const m = t.match(/[.\u061F!\u060C\s]*$/);
+  const tail = m ? m[0] : '';
+  const core = t.slice(0, t.length - tail.length);
+  let h = html, ht = h.replace(/\s+$/, '');
+  const cut = h.length - ht.length + tail.length;
+  if (cut > 0) h = h.slice(0, h.length - cut);
+  const q1 = core.charAt(0) === '\u00AB' || core.charAt(0) === '"';
+  const q2 = core.charAt(core.length - 1) === '\u00BB' || core.charAt(core.length - 1) === '"';
+  const open = q1 ? '' : '\u00AB', close = q2 ? '' : '\u00BB';
+  return '<span class="pq pz">' + open + h + close + '</span>' + tail;
+}
+function matnHTML(i, from, to) {
+  const segs = pSegs(i);
+  if (!segs) return renderRow(i, from, to);
+  const full = rows[i][0];
+  const lo = from === undefined ? 0 : from;
+  const hi = to === undefined ? full.length : to;
+  const use = segs.filter(([a, b]) => a >= lo && b <= hi);
+  if (!use.length) return renderRow(i, from, to);
+  let out = '', prev = lo;
+  for (const [a, b] of use) {
+    if (a > prev) out += renderRow(i, prev, a);
+    out += wrapPz(renderRow(i, a, b), full.slice(a, b));
+    prev = b;
+  }
+  if (prev < hi) out += renderRow(i, prev, hi);
+  return out;
+}
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
   const lo = from === undefined ? safeCut(full) : from;
@@ -1058,7 +1090,7 @@ function narrCard(c, n, gi) {
     const num = j === 0 ? '<span class="num">' + ar(n) + '.\u00A0</span>'
       : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '-\u00A0</span>' : '');
     const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
-    body += '<p class="matn">' + num + (whole && iE > q[0] ? renderRow(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + renderRow(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
+    body += '<p class="matn">' + num + (whole && iE > q[0] ? matnHTML(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + matnHTML(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
@@ -1343,7 +1375,7 @@ const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
 function cardHTML(i, num, extra, loc, mv, gi) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + matnHTML(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -2403,7 +2435,7 @@ function prCard(gi, c, chName) {
     const seg = rows[rep][0].slice(f1, f2), whole = wholeQuoted(seg);
     const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
     const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
-    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole && iE > q[0] ? renderRow(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + renderRow(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
+    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole && iE > q[0] ? matnHTML(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + matnHTML(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="pc" data-h="' + gi + '">' + inner + '</div>';
 }
