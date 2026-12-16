@@ -559,3 +559,4 @@
 - app.js: tailFix() vocalises «إِسْمَاعِيلَ» (3x) and «أُمِّ سَلَمَةَ» (1x) inside that tail only
 - letters unchanged: matn + tail letters equal the original row letters; 0 letters added or removed; display only, data.gz untouched
 - no data or search change | gate 14 pass / 0 fail | chunks 8
+- v559: renderRow keeps its safeCut isnad trim when the tail is moved (passing from=0 had brought the leading isnad back)
