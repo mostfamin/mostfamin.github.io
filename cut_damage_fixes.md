@@ -548,3 +548,8 @@
 - index.html: connect-src now lists the three mirrors instead of ntfy.sh
 - browser test: 3 of 3 mirrors accepted the POST and the message was read back from each topic
 - no data or search change | gate 14 pass / 0 fail | chunks 8
+
+## v557 - a report goes to all three mirrors, not just the first that answers
+- v556 posted to the first mirror that answered; the e2e test report was unreadable on ntfy.envs.net two minutes later, so one copy is not enough
+- app.js: rpPost fires at all three mirrors in parallel (8 s each) and succeeds if at least one accepted the report; the share/copy fallback still runs only when none did
+- no data or search change | gate 14 pass / 0 fail | chunks 8

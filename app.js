@@ -1539,18 +1539,16 @@ function rpQueue() { try { return JSON.parse(localStorage.getItem(RQKEY) || '[]'
 function rpSave(q) { try { localStorage.setItem(RQKEY, JSON.stringify(q)); } catch (e) {} }
 async function rpPost(r) {
   const body = JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg });
-  let last = null;
-  for (const host of RP_HOSTS) {
+  const tries = RP_HOSTS.map((host) => {
     const ac = new AbortController();
     const tm = setTimeout(() => ac.abort(), 8000);
-    try {
-      const res = await fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: ac.signal });
-      const j = await res.json().catch(() => ({}));
-      if (res.ok && j.id) { clearTimeout(tm); return; }
-      last = new Error(j.error || ('HTTP ' + res.status));
-    } catch (e) { last = e; } finally { clearTimeout(tm); }
-  }
-  throw last || new Error('no report endpoint reachable');
+    return fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: ac.signal })
+      .then((res) => res.json().catch(() => ({})).then((j) => (res.ok && j.id ? true : false)))
+      .catch(() => false)
+      .finally(() => clearTimeout(tm));
+  });
+  const out = await Promise.all(tries);
+  if (!out.some((ok) => ok)) throw new Error('no report endpoint accepted the report');
 }
 let rpBusy = false;
 async function rpFlush() {
