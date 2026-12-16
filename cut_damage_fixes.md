@@ -518,3 +518,14 @@
 - app.js: takhreej separator is now «،» instead of «·»
 - style.css: .nrw .takh font-size 13px (matches .muted secondary text) and font-family inherit; was .8em (19.2px at level 5)
 - text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
+
+## v553 - display styling: takhreej bold, prophet speech blue, qala words brown, number format
+- style.css/app.js (display only, no data or search change)
+- takhreej line: font-weight 700, 13px, app font family
+- prophet speech inside «» blue: #1a5fb4 light (6.14:1) / #8ab4f8 dark (8.89:1), marks stay body colour
+- blue only when the block is not narration: excluded openers (أن/عن/أنه/أنها/قال/قالت/حدثنا/أخبرنا/ذكر/روى/بينا/بينما/كنت/كنا/رأيت/سمعت/لما/كان/كانت/قدم/قدمنا/دخلت/دخل) and any block mentioning رسول الله/النبي/ﷺ in its first 40 letters
+- qala words (قال يقول قالت قلت قلنا يقولون وقول فقال وقال نقول أقول) brown: #7a4a1e light (7.25:1) / #c9a06a dark (7.78:1); old .rawi blue unified to brown so only one blue remains; quotes win over brown
+- blue blocks: 972 of 2,991 cards (628 whole + 344 inline) | render 9-17 ms per page
+- numbers: no separator for 1,000-9,999, comma from 10,000 (counters, page numbers, hadith numbers)
+- sweep: 3,530 cards x 5 font sizes x 360/430 = 0 clipped | print 86 pages 0 overflow | page jump still works
+- text unchanged (display only) | gate 14 pass / 0 fail | chunks 8

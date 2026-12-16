@@ -28,7 +28,13 @@ const TOKEN = new RegExp(SAL + '|\\{[^{}]*\\}|\\([^()]*\\)', 'g');
 const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}', 'g');
 const VREF = /\[[\u0621-\u064A\u0671\u064B-\u0652 ]{1,24}: [\u0660-\u0669\-]{1,7}\]/g;
 const parenIsVerse = (inner, book) => book.includes('الترمذي') || norm(inner) === 'الحمد';
-const ar = (n) => n.toLocaleString('ar-EG');
+const arDigits = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
+// الأرقام: من ١٠٠٠ لـ٩٩٩٩ من غير فاصل، ومن ١٠٠٠٠ فطالع بفاصلة
+const ar = (n) => {
+  const s = String(n);
+  const g = Math.abs(n) >= 10000 ? s.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : s;
+  return g.replace(/[0-9]/g, (d) => arDigits[+d]);
+};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -191,20 +197,23 @@ function renderRow(i, from, to) {
     const a2 = mp[a], z2 = z - 1 < raw.length ? mp[z - 1] + 1 : t.length;
     if (z2 > a2) w.push([a2, z2]);
   });
-  const q = [];
-  { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
-  { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) q.push([m3.index, m3.index + m3[0].length]); }
-  { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) q.push([m2.index, m2.index + m2[0].length]); }
-  if (!w.length && !q.length) return renderMatn(t, b);
+  // q = كلام النبي ﷺ بين «» أو "" (من غير العلامتين نفسهم)، qp = الأقواس
+  const q = [], qp = [];
+  { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) { if (m[0].length > 2) q.push([m.index + 1, m.index + m[0].length - 1]); } }
+  { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) { if (m3[0].length > 2 && !narrQuote(m3[0].slice(1, -1))) q.push([m3.index + 1, m3.index + m3[0].length - 1]); } }
+  { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) qp.push([m2.index, m2.index + m2[0].length]); }
+  const allq = q.concat(qp);
+  if (!w.length && !allq.length) return renderMatn(t, b);
   const cuts = new Set([0, t.length]);
-  w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); q.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
+  w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); allq.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
   const c = Array.from(cuts).filter((x) => x >= 0 && x <= t.length).sort((x, y) => x - y);
   let out = '';
   for (let k = 0; k < c.length - 1; k++) {
     const x = c[k], y = c[k + 1];
     let h = renderMatn(t.slice(x, y), b);
     if (w.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<span class="weak">' + h + '</span>';
-    if (q.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<b class="pq">' + h + '</b>';
+    if (q.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<span class="pq">' + h + '</span>';
+    else if (qp.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<b class="par">' + h + '</b>';
     out += h;
   }
   return out;
@@ -968,9 +977,10 @@ function narrCard(c, n, gi) {
   let body = '';
   c.wl.forEach((w, j) => {
     const rep = w[0], f = narrStart(rep), e = narrEnd(rep, f), q = trimQuote(rows[rep][0], f, e);
+    const seg = rows[rep][0].slice(f, e), whole = wholeQuoted(seg);
     const num = j === 0 ? '<span class="num">' + ar(n) + '.\u00A0</span>'
       : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '-\u00A0</span>' : '');
-    body += '<p class="matn">' + num + renderRow(rep, q[0], q[1]) + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
+    body += '<p class="matn">' + num + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
@@ -1434,7 +1444,63 @@ function nbBtn(i) {
   return '<button type="button" class="nb' + (noteOf(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="خاطرة على الحديث" title="خاطرتي"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg></button>';
 }
 function noteBlk(i) { const t = noteOf(i); return t ? '<div class="nt" data-ni="' + i + '"><b>خاطرتي:</b> ' + esc(t).replace(/\n/g, '<br>') + '</div>' : ''; }
+// كلمات القول بلون أسمر — على البطاقات الظاهرة بس، وجوه «» الكلام يفضل أزرق
+const QW = ['\u064A\u0642\u0648\u0644\u0648\u0646','\u0641\u0642\u0627\u0644','\u0648\u0642\u0627\u0644','\u0648\u0642\u0648\u0644','\u0623\u0642\u0648\u0644','\u0627\u0642\u0648\u0644','\u0646\u0642\u0648\u0644','\u0642\u0627\u0644\u062A','\u0642\u0644\u0646\u0627','\u0642\u0644\u062A','\u064A\u0642\u0648\u0644','\u0642\u0627\u0644'];
+const QD = '[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED]*';
+const QSEP = '[\\s\u060C\u061B\u061F.:;!?\u00AB\u00BB"()\\[\\]{}\u2013\u2014-]';
+const QRE = new RegExp('(^|' + QSEP + ')(' + QW.map((w) => w.split('').map((ch) => ch + QD).join('')).join('|') + ')(?=$|' + QSEP + ')', 'g');
+// هل النص كله كلام مباشر جوه «»؟ لو بيبدأ بصيغة رواية (أن/عن/أنه) وفيه «قال» يبقى رواية مش كلام
+const QTESTSRC = '(' + QW.map((w) => w.split('').map((ch) => ch + QD).join('')).join('|') + ')';
+const QTEST = new RegExp('(^|' + QSEP + ')' + QTESTSRC + '(?=$|' + QSEP + ')');
+function plainTxt(t) {
+  return t.replace(/[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u200B-\u200F\u061C\uFEFF]/g, '');
+}
+// بلوك «» يبقى أزرق بس لو مش رواية:
+// مش بيبدأ بصيغة رواية، ومفيش فيه ذكر النبي ﷺ في أول ٤٠ حرف
+const BLOCK_START = /^(?:أ|ا)ن(?:\s|ه|ها)|^عن(?:\s|ه)|^قال|^قالت|^حدثنا|^أخبرنا|^اخبرنا|^ذكر|^روى|^بينا|^بينما|^كنت|^كنا|^رأيت|^سمعت|^لما|^كان|^كانت|^قدم|^قدمنا|^دخلت|^دخل/;
+const PROPHET_RE = /رسول\s*الل|النبي|\uFDFA/;
+function narrQuote(inner) {
+  const p = plainTxt(inner).trim();
+  if (BLOCK_START.test(p)) return true;
+  if (PROPHET_RE.test(p.slice(0, 40))) return true;
+  return false;
+}
+function wholeQuoted(seg) {
+  if (!/^[\s\u200B-\u200F]*[\u00AB"]/.test(seg) || /[\u00BB"][\s\u200B-\u200F]*$/.test(seg) === false) return false;
+  return !narrQuote(seg.replace(/^[\s\u200B-\u200F]*[\u00AB"]/, '').replace(/[\u00BB"][\s\u200B-\u200F]*$/, ''));
+}
+function colorQala(root) {
+  if (!root || !root.querySelectorAll) return;
+  const blocks = root.querySelectorAll('.matn');
+  for (let i = 0; i < blocks.length; i++) {
+    const card = blocks[i];
+    const walk = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    let n;
+    while ((n = walk.nextNode())) {
+      if (!n.data || n.data.length < 2) continue;
+      if (n.parentElement && n.parentElement.closest('.pq,.par,.vref,.aya,.sal,.rawi,.takh,.num')) continue;
+      nodes.push(n);
+    }
+    for (let k = 0; k < nodes.length; k++) {
+      const node = nodes[k], t = node.data;
+      QRE.lastIndex = 0;
+      let m, out = '', last = 0, hit = false;
+      while ((m = QRE.exec(t))) {
+        const st = m.index + m[1].length, en = st + m[2].length;
+        out += esc(t.slice(last, st)) + '<span class="qw">' + esc(t.slice(st, en)) + '</span>';
+        last = en; hit = true;
+      }
+      if (!hit) continue;
+      out += esc(t.slice(last));
+      const holder = document.createElement('span');
+      holder.innerHTML = out;
+      node.replaceWith.apply(node, Array.prototype.slice.call(holder.childNodes));
+    }
+  }
+}
 function decorNotes(root) {
+  colorQala(root || document);
   (root || document).querySelectorAll('article.card').forEach((c) => {
     const old = c.querySelector('.nt'); if (old) old.remove();
     const rd = c.querySelector('.rd'); if (!rd) return;
@@ -2235,8 +2301,9 @@ function prCard(gi, c, chName) {
   let inner = '';
   c.wl.forEach((w, j) => {
     const rep = w[0], f1 = narrStart(rep), f2 = narrEnd(rep, f1), q = trimQuote(rows[rep][0], f1, f2);
+    const seg = rows[rep][0].slice(f1, f2), whole = wholeQuoted(seg);
     const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
-    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + renderRow(rep, q[0], q[1]) + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
+    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="pc" data-h="' + gi + '">' + inner + '</div>';
 }

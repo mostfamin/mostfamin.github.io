@@ -26,8 +26,10 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .book { margin: 0; font-size: 13px; font-weight: 700; color: var(--bk); }
 .aya { color: #b3261e; font-weight: 700; }
 .weak { color: #1565c0; }
-.pq { font-weight: 700; color: #146c43; }
-.rawi { color: #005c81; }
+.pq { color: #1a5fb4; }
+.par { font-weight: 700; }
+.qw { color: #7a4a1e; }
+.rawi { color: #7a4a1e; }
 .vref { font-weight: 400; font-size: .78em; color: #8a6d3b; white-space: nowrap; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
 .rd { width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
@@ -131,8 +133,9 @@ html.dark .chart text{fill:var(--ink)}
 html.dark .chart [fill="#e6dfda"]{fill:var(--line)}
 html.dark .chart [stroke="#e6dfda"]{stroke:var(--line)}
 html.dark .aya{color:#f2a189}
-html.dark .pq{color:#9adcb4}
-html.dark .rawi{color:#5cc2f0}
+html.dark .pq{color:#8ab4f8}
+html.dark .qw{color:#c9a06a}
+html.dark .rawi{color:#c9a06a}
 html.dark .vref{color:#c9a86a}
 html.dark .sal{color:#5cc491}
 html.dark .back{color:var(--teal)}
@@ -315,7 +318,7 @@ html.dark .nbar .chip.on{background:#2f7f73;border-color:#2f7f73}
 
 /* ---- التخريج على نفس السطر + تقليل الفراغ بين البطاقات + أزرار الترتيب ---- */
 .nrw .matn{margin:0 0 2px}
-.nrw .takh{color:#1b5e3b;font-size:13px;font-weight:400;font-family:inherit;line-height:1.7;white-space:nowrap;margin-inline-start:.3em}
+.nrw .takh{color:#1b5e3b;font-size:13px;font-weight:700;font-family:inherit;line-height:1.7;white-space:nowrap;margin-inline-start:.3em}
 html.dark .nrw .takh{color:#7fc9a8}
 .ngrp{margin:5px 0;padding:2px 8px 4px;border-radius:10px}
 .ngrp .card{padding:3px 0}
