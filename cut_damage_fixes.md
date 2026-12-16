@@ -589,3 +589,11 @@
 - app.js: matnHTML() renders the matn from the layer when a row has one; each segment is wrapped in «» + .pq + .pz (a 1.06em step), existing quote marks are not doubled, trailing punctuation stays outside the closing quote
 - the old blue rule (stop at narrator/imam) stays as the second line of defence for rows without a layer entry
 - sw.js caches pbounds.js | gate 14 pass / 0 fail | chunks 8
+
+## v567 - boundary layer tightened: narrator context outside the quote, word-safe edges
+- pbounds.js rebuilt: narrator context at the start of a segment («وهو على المنبر»، «عند ذلك»، «في دعائه»، «وهو يخطب» …) is skipped before the quote opens; a segment whose start cannot be resolved goes to review instead of guessing
+- boundaries snap to word edges: 0 segments cut inside a word (was the «…يدعوه، ف» class)
+- a dangling «قال/قال:/عن» is trimmed off the segment end: 0 segments end that way
+- 2,935 rows / 3,404 segments; pbounds_review.csv 94 rows, each with a decision column (left exactly as published)
+- random 100-row read-through: 4 flags, all genuine short answers or a divine quote inside prophet speech; 0 error classes left unfixed
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
