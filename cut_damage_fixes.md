@@ -569,3 +569,4 @@
 - letters: every cut row keeps a prefix of its own letters, 0 letters rewritten; data.gz untouched, display only
 - tested on 21 rows (16 cut, 5 controls): 0 clipped cards, 0 isnad lines left, blue applied only where a prophet-speech intro exists
 - gate 14 pass / 0 fail | chunks 8
+- v562: the kept imam ruling renders as one unbroken inline block in cards
