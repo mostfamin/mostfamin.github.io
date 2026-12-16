@@ -622,3 +622,7 @@
 - pbounds rows: 2929 (unchanged) · segments: 3395 · review rows: 100 · data.gz untouched
 - report channel: rpPost sequential per mirror, no abort signal; each report carries its own nonce; rpConfirm confirms the nonce (not the POST id); unconfirmed reports stay in the local queue and retry on load / online / every 45s until confirmed.
 - measured: 6 app-path posts lost (200 + id, message absent from all 3 mirrors minutes later) vs 8/8 manual posts persisted; cause not isolated.
+
+## v572 — success needs a second read-back 12s later
+- report dialog: «وصل البلاغ واتسجل» only if the report nonce is still readable ~12s after the first confirmation; otherwise the honest message + the report stays queued for retry.
+- reason: v571's single read-back passed while the message was absent from all three mirrors 30s later (2/2 live attempts).

@@ -1721,7 +1721,9 @@ $('rpSend').addEventListener('click', async () => {
     const ids = await rpPost(r);
     try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {}
     $('rpMsg').textContent = 'اتقبل البلاغ، بنتأكد إنه اتسجل…';
-    const ok = await rpConfirm(r.nonce);
+    let ok = await rpConfirm(r.nonce);
+    // v572: التأكيد لازم يفضل موجود بعد ١٢ ثانية كمان — الرسالة ساعات بتظهر لحظة وبعدين تختفي
+    if (ok) { await new Promise((z) => setTimeout(z, 12000)); ok = await rpConfirm(r.nonce); }
     if (ok) {
       $('rpMsg').textContent = 'وصل البلاغ واتسجل، جزاك الله خيرًا.';
       setTimeout(() => { $('rpOv').hidden = true; }, 1800);
