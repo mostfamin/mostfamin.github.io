@@ -611,3 +611,9 @@
 - «قَالَ اللَّهُ عَزَّ وَجَلَّ:» stays blue (it is the prophet's own words), the verse after it turns red, and the blue continues after the verse
 - audit: 151 rows have a verse inside a prophet segment; 151 of 151 render red inside the blue, 0 misses
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v570 - the report dialog stops claiming delivery it cannot prove
+- app.js: rpPost now returns the (host, message id) pairs the mirrors accepted; rpConfirm() reads the topic back up to 3 times and looks for that exact id
+- app.js: «وصل البلاغ واتسجل» only after the read-back finds the id; otherwise «الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل» plus the report text copied for a fallback send
+- nothing claims an inbox delivery; the permanent channel fix is still open
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
