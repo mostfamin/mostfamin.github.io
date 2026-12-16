@@ -535,3 +535,9 @@
 - everything else unchanged (takhreej, qala brown, number format)
 - sweep: 3,530 cards x 5 font sizes x 360/430 = 0 clipped | print 88 pages 0 overflow
 - text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
+
+## v555 - report dialog: no more false "no internet"; report is never lost
+- root cause: ntfy.sh now rejects every cross-site browser request (403 {"code":40399,"error":"blocked"} on any request carrying Sec-Fetch-Site: cross-site). JS cannot suppress that header, so the report POST always threw "Failed to fetch" and the old catch blamed the network.
+- app.js: the offline message now appears only when navigator.onLine === false (queued for later, as before)
+- app.js: when the network is up but the report endpoint refuses, the report is handed to the OS share sheet (navigator.share) or copied to the clipboard, and the dialog says so; the form stays open and usable
+- no data or search change | gate 14 pass / 0 fail | chunks 8

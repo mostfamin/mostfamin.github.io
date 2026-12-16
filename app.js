@@ -1573,8 +1573,22 @@ $('rpSend').addEventListener('click', async () => {
   $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
   try { await rpPost(r); try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {} $('rpMsg').textContent = 'وصل البلاغ، جزاك الله خيرًا.'; setTimeout(() => { $('rpOv').hidden = true; }, 1500); }
   catch (er) {
-    if (navigator.onLine === false || /fetch|network/i.test(String(er && er.message))) { const q = rpQueue(); q.push(r); rpSave(q.slice(-20)); $('rpMsg').textContent = 'لا يوجد اتصال بالإنترنت الآن. تم حفظ البلاغ وسيُرسَل تلقائيًا عند عودة الاتصال.'; setTimeout(() => { $('rpOv').hidden = true; }, 2500); }
-    else { $('rpMsg').textContent = 'تعذّر الإرسال (' + (er && er.message || er) + '). جرّب تاني.'; $('rpSend').disabled = false; }
+    if (navigator.onLine === false) {
+      // فعلاً مفيش نت: البلاغ بيتحفظ وبيتبعت لوحده لما النت يرجع
+      const q = rpQueue(); q.push(r); rpSave(q.slice(-20));
+      $('rpMsg').textContent = 'لا يوجد اتصال بالإنترنت الآن. تم حفظ البلاغ وسيُرسَل تلقائيًا عند عودة الاتصال.';
+      setTimeout(() => { $('rpOv').hidden = true; }, 2500);
+    } else {
+      // النت شغال بس خدمة البلاغات رافضة الطلب من المتصفح: منسيبش البلاغ يضيع
+      const txt = 'بلاغ عن مشكلة في حديث\n' + r.msg;
+      let shared = false;
+      try { if (navigator.share) { await navigator.share({ title: 'بلاغ حديث ' + i, text: txt }); shared = true; } } catch (e2) {}
+      if (!shared) { try { await copyText(txt); } catch (e3) {} }
+      $('rpMsg').textContent = shared
+        ? 'الإرسال التلقائي متوقف مؤقتًا. فتحنا نافذة المشاركة — اختار واتساب أو إيميل وابعت البلاغ.'
+        : 'الإرسال التلقائي متوقف مؤقتًا. نسخنا نص البلاغ — ابعته لنا على واتساب أو إيميل.';
+      $('rpSend').disabled = false;
+    }
   }
 });
 function lbBtn(i) {
