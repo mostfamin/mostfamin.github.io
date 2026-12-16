@@ -24,8 +24,8 @@ const snorm = (s) => norm(s).replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u
 const HAR = '[\\u0610-\\u061A\\u064B-\\u0655\\u0670]*';
 const SAL = '\\u0635' + HAR + '\\u0644' + HAR + '[\\u0649\\u064A]' + HAR + '\\s+\\u0627' + HAR + '\\u0644' + HAR + '\\u0644' + HAR + '\\u0647' + HAR +
   '\\s+\\u0639' + HAR + '\\u0644' + HAR + '\\u064A' + HAR + '\\u0647' + HAR + '\\s+\\u0648' + HAR + '\\u0633' + HAR + '\\u0644' + HAR + '\\u0645' + HAR;
-const TOKEN = new RegExp(SAL + '|\\{[^{}]*\\}|\\([^()]*\\)', 'g');
-const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}', 'g');
+const TOKEN = new RegExp(SAL + '|\\{[^{}]*\\}|\\uFD3F[^\\uFD3E]*(?:\\uFD3E|$)|\\([^()]*\\)', 'g');
+const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}|\\uFD3F[^\\uFD3E]*(?:\\uFD3E|$)', 'g');
 const VREF = /\[[\u0621-\u064A\u0671\u064B-\u0652 ]{1,24}: [\u0660-\u0669\-]{1,7}\]/g;
 const parenIsVerse = (inner, book) => book.includes('الترمذي') || norm(inner) === 'الحمد';
 const arDigits = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669';
@@ -98,7 +98,7 @@ function renderMatn(matn, book, allowParen) {
     out += rawiMark(esc(parts[i]).replace(VREF, '<span class="vref">$&</span>'));
     if (i < marks.length) {
       const m = marks[i];
-      if (m[0] === '{' || (m[0] === '(' && parenIsVerse(m.slice(1, -1), book))) out += '<span class="aya">' + esc(m) + '</span>';
+      if (m[0] === '{' || m[0] === '\uFD3F' || (m[0] === '(' && parenIsVerse(m.slice(1, -1), book))) out += '<span class="aya">' + esc(m) + '</span>';
       else if (m[0] === '(') out += renderMatn(m, book, false);
       else out += '<span class="sal">\uFDFA</span>';
     }

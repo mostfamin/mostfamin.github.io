@@ -604,3 +604,10 @@
 - 2,929 rows / 3,395 segments; pbounds_review.csv 100 rows with a decision column
 - checked 173 rows in the layer: 0 blue regions that are not either our «…» segment or the text's own «…» quote
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v569 - a Quran verse inside prophet speech is red, the blue closes around it
+- app.js: ﴿…﴾ is now a verse token like {…}; an unclosed ﴿ runs to the end of the text (row 14031 has no closing bracket in the data)
+- style.css: .pz .aya keeps the verse red inside the blue segment, both themes and print
+- «قَالَ اللَّهُ عَزَّ وَجَلَّ:» stays blue (it is the prophet's own words), the verse after it turns red, and the blue continues after the verse
+- audit: 151 rows have a verse inside a prophet segment; 151 of 151 render red inside the blue, 0 misses
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
