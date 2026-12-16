@@ -577,3 +577,8 @@
 - book card for 20030: blue span now begins at «إِنَّ النَّاسَ إِذَا رَأَوْا…»; the intro stays dark
 - 15 other cut rows re-checked: no isnad line, no clipping, no intro coloured
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v565 - the blue stops at the first transition to a narrator or an imam
+- app.js: prophetTail() ends the blue span at the first chain marker (حدثنا/حدثني/أخبرنا/أخبرني/أنبأنا), at «قال أبو …» / «قال ابن …» / «قال الترمذي/النسائي/ابن ماجه», at «ورواه/وروى/رواه», at «وفي الباب», and at «عن فلان» that follows a sentence end
+- audit over the whole corpus before publishing: sampled rows from all six books that carry prophet speech plus isnad plus imam speech
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8

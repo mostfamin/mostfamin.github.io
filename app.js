@@ -232,16 +232,27 @@ function introEnd(t, a, b) {
   const e = m.index + m[0].length;
   return e < map.length ? a + map[e] : b;
 }
-// كلام النبي ﷺ بعد «قال رسول الله ﷺ» أو «أن النبي ﷺ قال» … حتى آخر المتن
+// كلام النبي ﷺ بعد «قال رسول الله ﷺ» أو «أن النبي ﷺ قال» … حتى أول انتقال لكلام راوٍ أو إمام
 function prophetTail(t) {
   const sm = stripMap(t), st = sm[0], map = sm[1];
-  const re = /(?:\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0633\u0645\u0639\u062A|\u0633\u0645\u0639|\u0639\u0646|\u0623\u0646|\u0623\u0646\u0647)\s+(?:\u0631\u0633\u0648\u0644\s*\u0627\u0644\u0644\u0647|\u0627\u0644\u0646\u0628\u064A|\u0646\u0628\u064A\s*\u0627\u0644\u0644\u0647)\s*\uFDFA\s*(?:\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0623\u0646\u0647 \u0642\u0627\u0644)?/g;
+  const re = /(?:[\u0648\u0641]?(?:[\u0623\u0625]?[\u0646\u064A]?|[\u0623\u0625]?[\u0646\u0647])\s*)*(?:\u0633\u0645\u0639\u062A|\u0633\u0645\u0639|\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0639\u0646|\u0623\u0646|\u0623\u0646\u0647)\s+(?:\u0631\u0633\u0648\u0644\s*\u0627\u0644\u0644\u0647|\u0627\u0644\u0646\u0628\u064A|\u0646\u0628\u064A\s*\u0627\u0644\u0644\u0647)\s*\uFDFA\s*(?:\u064A\u0642\u0648\u0644|\u0642\u0627\u0644|\u0623\u0646\u0647 \u0642\u0627\u0644)?/g;
   let m, last = null;
   while ((m = re.exec(st))) last = m;
   if (!last) return null;
   const e = last.index + last[0].length;
   const a = e < map.length ? map[e] : t.length;
-  return a < t.length ? [a, t.length] : null;
+  if (a >= t.length) return null;
+  // v565: الأزرق يقف عند أول انتقال من كلام النبي إلى راوٍ أو إمام
+  const sm2 = stripMap(t.slice(a)), s2 = sm2[0], map2 = sm2[1];
+  let end = t.length;
+  const stop = (q) => { if (q >= 0) { const o = a + map2[q]; if (o < end) end = o; } };
+  CHAIN_W.forEach((w) => stop(s2.indexOf(w)));
+  ['\u0648\u0631\u0648\u0627\u0647', '\u0648\u0631\u0648\u0649', '\u0631\u0648\u0627\u0647', '\u0648\u0641\u064A \u0627\u0644\u0628\u0627\u0628', '\u0642\u0627\u0644 \u0623\u0628\u0648', '\u0642\u0627\u0644 \u0627\u0628\u0646', '\u0642\u0627\u0644 \u0627\u0644\u062a\u0631\u0645\u0630\u064A', '\u0642\u0627\u0644 \u0627\u0644\u0646\u0633\u0627\u0626\u064A', '\u0642\u0627\u0644 \u0627\u0628\u0646 \u0645\u0627\u062C\u0647'].forEach((w) => stop(s2.indexOf(w)));
+  // «عن فلان» بعد نهاية جملة = انتقال لسند
+  const re2 = /(?:[.\u00BB!]\s*|^)\u0639\u0646\s+[\u0621-\u064A]{3,}/g;
+  let m2;
+  while ((m2 = re2.exec(s2))) { stop(m2.index + (m2[0].length - m2[0].replace(/^[.\u00BB!\s]+/, '').length)); break; }
+  return end > a ? [a, end] : null;
 }
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
