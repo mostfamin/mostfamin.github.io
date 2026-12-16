@@ -504,3 +504,10 @@
 - split_rows_proposal: 2 rows | applied 2 (exact)
 - remaining standard salawat phrase: 0 occurrences / 0 rows
 - gate 14 pass / 0 fail | chunks 8
+
+## v551 - display fix: no more stubbed hadith cards
+- app.js only | safeFrom/safeCut: isnad trim only when >= 40 letters and >= 60% of the row remain
+- tailHang: no hanging-word strip on cards under 40 letters (was eating "يقول" from the card end)
+- rows now shown in full instead of a stub: 1,084 | rows whose visible text got shorter: 0
+- sweep: 3,530 cards x 5 font sizes (16/18/20/22/24px) x 360/430 x light/dark = 0 clipped | print part 1: 88 pages, 0 overflowing
+- text unchanged (display only) | gate 14 pass / 0 fail | chunks 8

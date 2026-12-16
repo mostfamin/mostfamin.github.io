@@ -178,7 +178,7 @@ function imamStrip(t) {
 }
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
-  const lo = from === undefined ? isnadCut(full) : from;
+  const lo = from === undefined ? safeCut(full) : from;
   const hi = to === undefined ? full.length : to;
   const raw = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
   const st = imamStrip(raw);
@@ -724,6 +724,13 @@ function isnadFallback(t) {
   }
   return 0;
 }
+// عرض آمن: لو قصّ الإسناد هيسيب جزء صغير (سطر أخير بدل الحديث) نعرض الصف كامل
+function safeFrom(t, cut) {
+  if (!(cut > 0)) return 0;
+  const rest = t.length - cut;
+  return (rest >= 40 && rest >= 0.6 * t.length) ? cut : 0;
+}
+function safeCut(full) { return safeFrom(full, isnadCut(full)); }
 function isnadCut(t) {
   const p = isnadCut0(t);
   const shown = p > 0 ? t.slice(p) : t;
@@ -902,6 +909,7 @@ const HANG = new Set(['قال', 'قالت', 'قالا', 'قالوا', 'يقول'
 const TRIMEND = /[\s\u200f\u200e\u060C:,\u061B\u0640\u2013\u2014\-]+$/;
 function tailHang(t, from, end) {
   let body = t.slice(from, end).replace(TRIMEND, '');
+  if (body.length < 40) return from + body.length;
   for (let k = 0; k < 6; k++) {
     const c2 = body.lastIndexOf(' ');
     const w = c2 >= 0 ? body.slice(c2 + 1) : body;
@@ -924,15 +932,15 @@ function dotEnd(html) {
   return body + '.' + tail;
 }
 function narrStart(rep) {
-  const ov = NARR && NARR.ov && NARR.ov[rep];
-  if (ov) return ov[0];
   const t = rows[rep][0];
+  const ov = NARR && NARR.ov && NARR.ov[rep];
+  if (ov) return safeFrom(t, ov[0]);
   let nf = attribShape(t, attribSkip(t, isnadCut(t)));
   if (ATTR_ROWS.has(rep)) {
     const q = t.indexOf('\u00AB', nf);
     if (q > nf && t.length - q > 12) nf = q;
   }
-  return propSkip(t, nf);
+  return safeFrom(t, propSkip(t, nf));
 }
 function wbooks(rs) {
   const order = BOOK_NAMES, names = [];
