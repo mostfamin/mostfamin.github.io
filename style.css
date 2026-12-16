@@ -26,7 +26,7 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .book { margin: 0; font-size: 13px; font-weight: 700; color: var(--bk); }
 .aya { color: #b3261e; font-weight: 700; }
 .weak { color: #1565c0; }
-.pq { color: #1a5fb4; }
+.pq { color: #1a5fb4; font-weight: 700; }
 .par { font-weight: 700; }
 .qw { color: #7a4a1e; }
 .rawi { color: #7a4a1e; }

@@ -529,3 +529,9 @@
 - numbers: no separator for 1,000-9,999, comma from 10,000 (counters, page numbers, hadith numbers)
 - sweep: 3,530 cards x 5 font sizes x 360/430 = 0 clipped | print 86 pages 0 overflow | page jump still works
 - text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
+
+## v554 - prophet speech blue is bold
+- style.css only: .pq { color:#1a5fb4; font-weight:700 } (dark inherits #8ab4f8) — same colour and same font size, weight only
+- everything else unchanged (takhreej, qala brown, number format)
+- sweep: 3,530 cards x 5 font sizes x 360/430 = 0 clipped | print 88 pages 0 overflow
+- text unchanged (display only) | gate 14 pass / 0 fail | chunks 8
