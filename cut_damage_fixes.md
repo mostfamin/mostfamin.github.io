@@ -617,3 +617,8 @@
 - app.js: «وصل البلاغ واتسجل» only after the read-back finds the id; otherwise «الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل» plus the report text copied for a fallback send
 - nothing claims an inbox delivery; the permanent channel fix is still open
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v571 — report delivery proof by nonce + retry queue
+- pbounds rows: 2929 (unchanged) · segments: 3395 · review rows: 100 · data.gz untouched
+- report channel: rpPost sequential per mirror, no abort signal; each report carries its own nonce; rpConfirm confirms the nonce (not the POST id); unconfirmed reports stay in the local queue and retry on load / online / every 45s until confirmed.
+- measured: 6 app-path posts lost (200 + id, message absent from all 3 mirrors minutes later) vs 8/8 manual posts persisted; cause not isolated.

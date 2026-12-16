@@ -1653,48 +1653,54 @@ const RTS = 'sahih.reports.ts';
 let rpI = -1;
 function rpQueue() { try { return JSON.parse(localStorage.getItem(RQKEY) || '[]'); } catch (e) { return []; } }
 function rpSave(q) { try { localStorage.setItem(RQKEY, JSON.stringify(q)); } catch (e) {} }
+function rpNonce() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 async function rpPost(r) {
-  const body = JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg });
-  const tries = RP_HOSTS.map((host) => {
-    const ac = new AbortController();
-    const tm = setTimeout(() => ac.abort(), 8000);
-    return fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, signal: ac.signal })
-      .then((res) => res.json().catch(() => ({})).then((j) => (res.ok && j.id ? { host: host, id: j.id } : null)))
-      .catch(() => null)
-      .finally(() => clearTimeout(tm));
-  });
-  const out = (await Promise.all(tries)).filter(Boolean);
+  const body = JSON.stringify({ topic: RP_TOPIC, title: 'بلاغ حديث ' + r.i + ' - ' + r.book, tags: ['warning'], message: r.msg + '\nمعرّف البلاغ: ' + r.nonce });
+  const out = [];
+  for (const host of RP_HOSTS) {
+    try {
+      const res = await fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && j.id) out.push({ host: host, id: j.id });
+    } catch (e) {}
+  }
   if (!out.length) throw new Error('no report endpoint accepted the report');
   return out;
 }
-// v570: «اتقبل» مش «اتسجل» — بنقرأ الموضوع تاني وندور على معرّف الرسالة نفسه
-async function rpConfirm(ids) {
+// v571: التأكد بمعرّف البلاغ نفسه (nonce) — الخدمة ساعات بترد 200 بمعرّف رسالة وبعدين الرسالة مش بتتسجل
+async function rpConfirm(nonce) {
+  if (!nonce) return false;
   for (let round = 0; round < 3; round++) {
-    for (const x of ids) {
-      const ac = new AbortController();
-      const tm = setTimeout(() => ac.abort(), 6000);
+    for (const host of RP_HOSTS) {
       try {
-        const res = await fetch(x.host + RP_TOPIC + '/json?poll=1&since=10m', { signal: ac.signal, cache: 'no-store' });
+        const res = await fetch(host + RP_TOPIC + '/json?poll=1&since=30m', { cache: 'no-store' });
         const txt = await res.text();
-        if (txt && txt.indexOf(x.id) >= 0) { clearTimeout(tm); return true; }
-      } catch (e) {} finally { clearTimeout(tm); }
+        if (txt && txt.indexOf(nonce) >= 0) return true;
+      } catch (e) {}
     }
-    await new Promise((ok) => setTimeout(ok, 1500));
+    if (round < 2) await new Promise((ok) => setTimeout(ok, 1500));
   }
   return false;
 }
 let rpBusy = false;
 async function rpFlush() {
   if (rpBusy) return;
-  let q = rpQueue(); if (!q.length || !navigator.onLine) return;
+  let q = rpQueue(); if (!q.length || navigator.onLine === false) return;
   rpBusy = true;
   try {
     const left = [];
-    for (const r of q) { try { await rpPost(r); } catch (e) { left.push(r); } }
-    rpSave(left.concat(rpQueue().filter((x) => !q.some((y) => y.ts === x.ts))));
+    for (const r of q) {
+      if (!r.nonce) r.nonce = rpNonce();
+      if (await rpConfirm(r.nonce)) continue;
+      try { await rpPost(r); } catch (e) { left.push(r); continue; }
+      if (!(await rpConfirm(r.nonce))) left.push(r);
+    }
+    rpSave(left.slice(-20));
   } finally { rpBusy = false; }
 }
 window.addEventListener('online', rpFlush);
+setTimeout(rpFlush, 4000);
+setInterval(rpFlush, 45000);
 document.addEventListener('click', (e) => {
   const b = e.target.closest('.rb'); if (!b) return;
   const i = +b.dataset.i; if (!rows[i]) return;
@@ -1709,22 +1715,24 @@ $('rpSend').addEventListener('click', async () => {
   const i = rpI; if (!rows[i]) return;
   let last = 0; try { last = +localStorage.getItem(RTS) || 0; } catch (e) {}
   if (Date.now() - last < 15000) { $('rpMsg').textContent = 'استنى شوية قبل ما تبعت بلاغ تاني.'; return; }
-  const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now() };
+  const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now(), nonce: rpNonce() };
   $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
   try {
     const ids = await rpPost(r);
     try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {}
     $('rpMsg').textContent = 'اتقبل البلاغ، بنتأكد إنه اتسجل…';
-    const ok = await rpConfirm(ids);
+    const ok = await rpConfirm(r.nonce);
     if (ok) {
       $('rpMsg').textContent = 'وصل البلاغ واتسجل، جزاك الله خيرًا.';
       setTimeout(() => { $('rpOv').hidden = true; }, 1800);
     } else {
+      // البلاغ مش بيضيع: بيتحفظ هنا والتطبيق بيعيد المحاولة لوحده لحد ما يتسجل
+      const q = rpQueue(); q.push(r); rpSave(q.slice(-20));
       let copied = false;
       try { await copyText('بلاغ عن مشكلة في حديث\n' + r.msg); copied = true; } catch (e3) {}
       $('rpMsg').textContent = copied
-        ? 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. نسخنا نص البلاغ — ابعت نسخة احتياطية لو تحب.'
-        : 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. لو تحب ابعته نسخة احتياطية على واتساب.';
+        ? 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. هنعيد المحاولة لوحدنا، ونسخنا نص البلاغ كمان — لو تحب ابعته نسخة احتياطية.'
+        : 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. هنعيد المحاولة لوحدنا. لو تحب ابعته نسخة احتياطية على واتساب.';
       $('rpSend').disabled = false;
       setTimeout(() => { $('rpOv').hidden = true; }, 6000);
     }
