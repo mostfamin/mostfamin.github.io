@@ -182,24 +182,68 @@ function imamStrip(t) {
   if (txt && last[1] >= t.replace(/\s+$/, '').length && '.\u060C\u061B!\u061F\u00BB'.indexOf(txt[txt.length - 1]) === -1) txt += '.';
   return [txt, map];
 }
-// بلاغ 20030: الإسناد وكلام الإمام يُنقلان إلى سطر التخريج، بدون حذف أي حرف من المتن
+// v561: سطر الإسناد الباهت يُحذف من العرض (البيانات لا تُلمس) ويُبقى حكم الإمام وحده
 const TAIL_AT = { 20030: 386 };
-function tailFix(s) { return s.replace(/\u0625\u0633\u0645\u0627\u0639\u064A\u0644/g, '\u0625\u0650\u0633\u0652\u0645\u064E\u0627\u0639\u0650\u064A\u0644\u064E').replace(/\u0623\u064F\u0645\u0651 \u0633\u064E\u0644\u064E\u0645\u064E\u0629\u064E/g, '\u0623\u064F\u0645\u0650\u0651 \u0633\u064E\u0644\u064E\u0645\u064E\u0629\u064E'); }
-function tailIn(i, from, to) {
-  const k = TAIL_AT[i]; if (!k) return null;
-  const t = rows[i][0];
-  if (k >= t.length || k <= (from || 0)) return null;
-  const end = to === undefined ? t.length : to;
-  if (k >= end) return null;
-  return { to: k, tail: tailFix(t.slice(k, end)).trim() };
+const CHAIN_W = ['\u062D\u062F\u062B\u0646\u0627', '\u062D\u062F\u062B\u0646\u064A', '\u0623\u062E\u0628\u0631\u0646\u0627', '\u0623\u062E\u0628\u0631\u0646\u064A', '\u0623\u0646\u0628\u0623\u0646\u0627'];
+const DIAC_RE = /[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u0640]/;
+function stripMap(t) {
+  let s = '', map = [];
+  for (let i = 0; i < t.length; i++) { const ch = t[i]; if (DIAC_RE.test(ch)) continue; s += ch; map.push(i); }
+  return [s, map];
+}
+// موضع بداية سطر إسناد باهت في آخر الصف: متن مكتمل ينتهي بنقطة ثم سلسلة «حدثنا/أخبرنا»
+function chainCut(t) {
+  const sm = stripMap(t), s = sm[0], map = sm[1];
+  const ks = [];
+  CHAIN_W.forEach((w) => { let p = 0; for (;;) { const q = s.indexOf(w, p); if (q < 0) break; ks.push(map[q]); p = q + 1; } });
+  const cand = ks.filter((k) => k > 40).sort((a, b) => a - b);
+  if (!cand.length) return -1;
+  const k = cand[0];
+  const p = map.indexOf(k);
+  const st = s.slice(p), pre = s.slice(0, p);
+  if (st.indexOf('\uFDFA') >= 0) return -1;
+  if (st.indexOf('\u064A\u0627 \u0631\u0633\u0648\u0644') >= 0) return -1;
+  if (st.indexOf('\u061F') >= 0) return -1;
+  let cnt = 0; CHAIN_W.forEach((w) => { let q = 0; for (;;) { const z = st.indexOf(w, q); if (z < 0) break; cnt++; q = z + 1; } });
+  if (cnt < 2) return -1;
+  if (st.indexOf('\u0639\u0646') < 0) return -1;
+  if ((pre.match(/[\u0621-\u064A]/g) || []).length < 150) return -1;
+  if (!/[.\u00BB!\u061F]\s*$/.test(pre)) return -1;
+  return k;
+}
+function rowCut(i, full) {
+  const at = TAIL_AT[i];
+  if (at && at < full.length) return at;
+  return chainCut(full);
+}
+function imamRuling(seg) {
+  const sm = stripMap(seg), st = sm[0], map = sm[1];
+  const m = st.match(/\u0648\u0647\u0630\u0627 \u062D\u062F\u064A\u062B (?:\u0635\u062D\u064A\u062D|\u062D\u0633\u0646 \u0635\u062D\u064A\u062D|\u062D\u0633\u0646|\u0636\u0639\u064A\u0641|\u063A\u0631\u064A\u0628|\u0645\u0646\u0643\u0631)/);
+  if (!m) return '';
+  const a = map[m.index], b = m.index + m[0].length < map.length ? map[m.index + m[0].length - 1] + 1 : seg.length;
+  return seg.slice(a, b).trim();
+}
+// كلام النبي ﷺ بعد «قال رسول الله ﷺ» أو «أن النبي ﷺ قال» … حتى آخر المتن
+function prophetTail(t) {
+  const sm = stripMap(t), st = sm[0], map = sm[1];
+  const re = /(?:\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0633\u0645\u0639\u062A|\u0633\u0645\u0639|\u0639\u0646|\u0623\u0646|\u0623\u0646\u0647)\s+(?:\u0631\u0633\u0648\u0644\s*\u0627\u0644\u0644\u0647|\u0627\u0644\u0646\u0628\u064A|\u0646\u0628\u064A\s*\u0627\u0644\u0644\u0647)\s*\uFDFA\s*(?:\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0623\u0646\u0647 \u0642\u0627\u0644)?/g;
+  let m, last = null;
+  while ((m = re.exec(st))) last = m;
+  if (!last) return null;
+  const e = last.index + last[0].length;
+  const a = e < map.length ? map[e] : t.length;
+  return a < t.length ? [a, t.length] : null;
 }
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
   const lo = from === undefined ? safeCut(full) : from;
-  const hi = to === undefined ? full.length : to;
+  let hi = to === undefined ? full.length : to;
+  let ruling = '';
+  if (to === undefined) { const cut = rowCut(i, full); if (cut > lo && cut < hi) { ruling = imamRuling(full.slice(cut, hi)); hi = cut; } }
   const raw = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
   const st = imamStrip(raw);
   const t = st[0].trim() ? st[0] : raw, mp = st[0].trim() ? st[1] : null;
+  const RL = ruling ? ' <span class="takh">' + esc(ruling) + '</span>' : '';
   const w = [];
   (WEAK[i] || []).forEach(([x, y]) => {
     const a = Math.max(0, x - lo), z = Math.min(raw.length, y - lo);
@@ -213,8 +257,9 @@ function renderRow(i, from, to) {
   { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) { if (m[0].length > 2) q.push([m.index + 1, m.index + m[0].length - 1]); } }
   { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) { if (m3[0].length > 2 && !narrQuote(m3[0].slice(1, -1))) q.push([m3.index + 1, m3.index + m3[0].length - 1]); } }
   { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) qp.push([m2.index, m2.index + m2[0].length]); }
+  const pt = prophetTail(t); if (pt) q.push(pt);
   const allq = q.concat(qp);
-  if (!w.length && !allq.length) return renderMatn(t, b);
+  if (!w.length && !allq.length) return renderMatn(t, b) + RL;
   const cuts = new Set([0, t.length]);
   w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); allq.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
   const c = Array.from(cuts).filter((x) => x >= 0 && x <= t.length).sort((x, y) => x - y);
@@ -227,7 +272,7 @@ function renderRow(i, from, to) {
     else if (qp.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<b class="par">' + h + '</b>';
     out += h;
   }
-  return out;
+  return out + RL;
 }
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
@@ -1275,8 +1320,8 @@ function gToggle(i) {
 const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.4" r="0.6" fill="currentColor"/></svg>';
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
 function cardHTML(i, num, extra, loc, mv, gi) {
-  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i), ts = tailIn(rep, 0);
-  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + renderRow(rep, undefined, ts ? ts.to : undefined) + (ts ? ' <span class="takh tail">' + esc(ts.tail) + '</span>' : '') + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
+  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + renderRow(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -2332,10 +2377,10 @@ function prRun(root, label) {
 function prCard(gi, c, chName) {
   let inner = '';
   c.wl.forEach((w, j) => {
-    const rep = w[0], f1 = narrStart(rep), f2 = narrEnd(rep, f1), q = trimQuote(rows[rep][0], f1, f2), ts = tailIn(rep, q[0], q[1]); if (ts) q[1] = ts.to;
+    const rep = w[0], f1 = narrStart(rep), f2 = narrEnd(rep, f1), q = trimQuote(rows[rep][0], f1, f2);
     const seg = rows[rep][0].slice(f1, f2), whole = wholeQuoted(seg);
     const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
-    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span>' + (ts ? ' <span class="ptakh tail">' + esc(ts.tail) + '</span>' : '') + '</p>';
+    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="pc" data-h="' + gi + '">' + inner + '</div>';
 }

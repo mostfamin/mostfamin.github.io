@@ -561,3 +561,11 @@
 - no data or search change | gate 14 pass / 0 fail | chunks 8
 - v559: renderRow keeps its safeCut isnad trim when the tail is moved (passing from=0 had brought the leading isnad back)
 - v560: the moved tail gets its own style (.card .takh.tail) in both themes, and the print takhreej keeps its own line
+
+## v561 - report 20030 round 2: the faint isnad line is removed from the view, prophet speech turns blue
+- app.js: rowCut() drops the trailing isnad block entirely for 20030 (explicit) and for 15 rows matching the same shape (matn ends with a full stop, then a chain of 2+ «حدثنا/أخبرنا» with عن, 150+ letters of matn before it, no ﷺ or question mark in the tail)
+- app.js: imamRuling() keeps only the imam's grading phrase (وهذا حديث صحيح/حسن/ضعيف…) from the removed block, nothing else
+- app.js: prophetTail() colours prophet speech blue when it is not quoted, after قال/يقول/سمعت/عن/أن + رسول الله/النبي + ﷺ (diacritics-tolerant), to the end of the matn
+- letters: every cut row keeps a prefix of its own letters, 0 letters rewritten; data.gz untouched, display only
+- tested on 21 rows (16 cut, 5 controls): 0 clipped cards, 0 isnad lines left, blue applied only where a prophet-speech intro exists
+- gate 14 pass / 0 fail | chunks 8
