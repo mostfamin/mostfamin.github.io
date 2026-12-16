@@ -597,3 +597,10 @@
 - 2,935 rows / 3,404 segments; pbounds_review.csv 94 rows, each with a decision column (left exactly as published)
 - random 100-row read-through: 4 flags, all genuine short answers or a divine quote inside prophet speech; 0 error classes left unfixed
 - display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8
+
+## v568 - quote, colour and segment share the exact same character
+- app.js: rows that carry a boundary layer no longer run the legacy prophet-tail colouring (PZ_ON), so no blue can start before the «
+- builder: a companion addressing the prophet («قالت: بلى يا رسول الله») ends the segment; 14031 segment 1 now stops at «…تحتها.»
+- 2,929 rows / 3,395 segments; pbounds_review.csv 100 rows with a decision column
+- checked 173 rows in the layer: 0 blue regions that are not either our «…» segment or the text's own «…» quote
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8

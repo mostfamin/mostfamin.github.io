@@ -234,6 +234,7 @@ function introEnd(t, a, b) {
 }
 // كلام النبي ﷺ بعد «قال رسول الله ﷺ» أو «أن النبي ﷺ قال» … حتى أول انتقال لكلام راوٍ أو إمام
 function prophetTail(t) {
+  if (PZ_ON) return null;
   const sm = stripMap(t), st = sm[0], map = sm[1];
   const re = /(?:[\u0648\u0641]?(?:[\u0623\u0625]?[\u0646\u064A]?|[\u0623\u0625]?[\u0646\u0647])\s*)*(?:\u0633\u0645\u0639\u062A|\u0633\u0645\u0639|\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0639\u0646|\u0623\u0646|\u0623\u0646\u0647)\s+(?:\u0631\u0633\u0648\u0644\s*\u0627\u0644\u0644\u0647|\u0627\u0644\u0646\u0628\u064A|\u0646\u0628\u064A\s*\u0627\u0644\u0644\u0647)\s*\uFDFA\s*(?:\u064A\u0642\u0648\u0644|\u0642\u0627\u0644|\u0623\u0646\u0647 \u0642\u0627\u0644)?/g;
   let m, last = null;
@@ -269,6 +270,7 @@ function wrapPz(html, raw) {
   const open = q1 ? '' : '\u00AB', close = q2 ? '' : '\u00BB';
   return '<span class="pq pz">' + open + h + close + '</span>' + tail;
 }
+let PZ_ON = false;
 function matnHTML(i, from, to) {
   const segs = pSegs(i);
   if (!segs) return renderRow(i, from, to);
@@ -278,12 +280,16 @@ function matnHTML(i, from, to) {
   const use = segs.filter(([a, b]) => a >= lo && b <= hi);
   if (!use.length) return renderRow(i, from, to);
   let out = '', prev = lo;
-  for (const [a, b] of use) {
-    if (a > prev) out += renderRow(i, prev, a);
-    out += wrapPz(renderRow(i, a, b), full.slice(a, b));
-    prev = b;
-  }
-  if (prev < hi) out += renderRow(i, prev, hi);
+  const was = PZ_ON;
+  PZ_ON = true;
+  try {
+    for (const [a, b] of use) {
+      if (a > prev) out += renderRow(i, prev, a);
+      out += wrapPz(renderRow(i, a, b), full.slice(a, b));
+      prev = b;
+    }
+    if (prev < hi) out += renderRow(i, prev, hi);
+  } finally { PZ_ON = was; }
   return out;
 }
 function renderRow(i, from, to) {
