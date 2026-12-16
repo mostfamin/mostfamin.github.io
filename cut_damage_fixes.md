@@ -570,3 +570,10 @@
 - tested on 21 rows (16 cut, 5 controls): 0 clipped cards, 0 isnad lines left, blue applied only where a prophet-speech intro exists
 - gate 14 pass / 0 fail | chunks 8
 - v562: the kept imam ruling renders as one unbroken inline block in cards
+
+## v563 - the blue starts at the prophet's first word, never at the narrator's intro
+- app.js: introEnd() finds the end of «وإني سمعت رسول الله ﷺ يقول» / «قال رسول الله ﷺ» / «أن النبي ﷺ قال» (diacritics-tolerant) and keeps that intro in normal colour
+- app.js: every quoted range and the whole-quote wrapper in narr cards and print start after that intro
+- book card for 20030: blue span now begins at «إِنَّ النَّاسَ إِذَا رَأَوْا…»; the intro stays dark
+- 15 other cut rows re-checked: no isnad line, no clipping, no intro coloured
+- display only, data.gz untouched | gate 14 pass / 0 fail | chunks 8

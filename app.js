@@ -223,6 +223,15 @@ function imamRuling(seg) {
   const a = map[m.index], b = m.index + m[0].length < map.length ? map[m.index + m[0].length - 1] + 1 : seg.length;
   return seg.slice(a, b).trim();
 }
+// v563: البادئة «وإني سمعت رسول الله ﷺ يقول» تبقى سودة؛ الأزرق يبدأ من أول كلمة في كلام النبي
+function introEnd(t, a, b) {
+  const seg = t.slice(a, b), sm = stripMap(seg), st = sm[0], map = sm[1];
+  const re = /(?:[\u0648\u0641]?(?:[\u0623\u0625]?[\u0646\u064A]?|[\u0623\u0625]?[\u0646\u0647])\s*)*(?:\u0633\u0645\u0639\u062A|\u0633\u0645\u0639|\u0642\u0627\u0644|\u064A\u0642\u0648\u0644|\u0639\u0646|\u0623\u0646|\u0623\u0646\u0647)\s+(?:\u0631\u0633\u0648\u0644\s*\u0627\u0644\u0644\u0647|\u0627\u0644\u0646\u0628\u064A|\u0646\u0628\u064A\s*\u0627\u0644\u0644\u0647)\s*\uFDFA\s*(?:\u064A\u0642\u0648\u0644|\u0642\u0627\u0644|\u0623\u0646\u0647 \u0642\u0627\u0644)?/;
+  const m = st.match(re);
+  if (!m || m.index > 60) return a;
+  const e = m.index + m[0].length;
+  return e < map.length ? a + map[e] : b;
+}
 // كلام النبي ﷺ بعد «قال رسول الله ﷺ» أو «أن النبي ﷺ قال» … حتى آخر المتن
 function prophetTail(t) {
   const sm = stripMap(t), st = sm[0], map = sm[1];
@@ -257,6 +266,7 @@ function renderRow(i, from, to) {
   { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) { if (m[0].length > 2) q.push([m.index + 1, m.index + m[0].length - 1]); } }
   { const re3 = /\u00AB[^\u00AB\u00BB]*\u00BB/g; let m3; while ((m3 = re3.exec(t))) { if (m3[0].length > 2 && !narrQuote(m3[0].slice(1, -1))) q.push([m3.index + 1, m3.index + m3[0].length - 1]); } }
   { const re2 = /\([^()]*\)/g; let m2; while ((m2 = re2.exec(t))) qp.push([m2.index, m2.index + m2[0].length]); }
+  for (let k = 0; k < q.length; k++) { const s0 = introEnd(t, q[k][0], q[k][1]); if (s0 > q[k][0]) q[k] = [s0, q[k][1]]; }
   const pt = prophetTail(t); if (pt) q.push(pt);
   const allq = q.concat(qp);
   if (!w.length && !allq.length) return renderMatn(t, b) + RL;
@@ -1036,7 +1046,8 @@ function narrCard(c, n, gi) {
     const seg = rows[rep][0].slice(f, e), whole = wholeQuoted(seg);
     const num = j === 0 ? '<span class="num">' + ar(n) + '.\u00A0</span>'
       : (c.wl.length > 1 ? '<span class="num">' + ar(j + 1) + '-\u00A0</span>' : '');
-    body += '<p class="matn">' + num + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
+    const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
+    body += '<p class="matn">' + num + (whole && iE > q[0] ? renderRow(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + renderRow(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
@@ -2380,7 +2391,8 @@ function prCard(gi, c, chName) {
     const rep = w[0], f1 = narrStart(rep), f2 = narrEnd(rep, f1), q = trimQuote(rows[rep][0], f1, f2);
     const seg = rows[rep][0].slice(f1, f2), whole = wholeQuoted(seg);
     const num = j === 0 ? ar(gi) + '.' : ar(j + 1) + '-';
-    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole ? '<span class="pq">' : '') + renderRow(rep, q[0], q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
+    const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
+    inner += '<p class="pmatn"><span class="pnum">' + num + '</span> ' + (whole && iE > q[0] ? renderRow(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + renderRow(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="ptakh">' + esc(wbooks(w)) + '</span></p>';
   });
   return '<div class="pc" data-h="' + gi + '">' + inner + '</div>';
 }
