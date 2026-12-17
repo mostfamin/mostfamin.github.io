@@ -1,7 +1,7 @@
-const CACHE = 'sahih-v573';
+const CACHE = 'sahih-v574';
 // v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
 const DATA = 'sahih-data-v1';
-const FILES = ['./', './index.html', './app.js', './pbounds.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png'];
+const FILES = ['./', './index.html', './app.js', './pbounds.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
 const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json'];
 const isData = (u) => DATA_FILES.some((f) => u.pathname.endsWith(f.slice(1)));
 // files the app cannot start without: a cache missing any of these must never replace a working one

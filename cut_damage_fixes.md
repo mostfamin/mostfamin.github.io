@@ -636,3 +636,10 @@
 - app.js: manifest part-total + part-length checks · ensureNarr for the ℹ️ button in search · buildNarr extracted · incremental buildGroups + idx/sidx init · rpFlush max 5 tries with exponential backoff · Esc closes the report dialog · .altb badge class (dark mode) · corrupted read-log warning
 - report box: no delivery promise; copy offered on both branches
 - gate 14/14 PASS
+
+## v574 — icons to lossless webp
+- icons: 4 PNG → 4 lossless webp (exact=True, pixel-identical, no resize, no redesign) · 880,386 → 585,512 bytes (−294,874)
+- shell cache: 1,336,128 → 1,041,254 bytes (−22%) · data cache unchanged 4,330,048
+- manifest: webp first + png fallback for both sizes and both purposes · index.html: rel=icon webp + png fallback · apple-touch-icon stays PNG
+- sw.js: CACHE sahih-v574, FILES carries the webp icons
+- gate 14/14 PASS
