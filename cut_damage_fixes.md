@@ -626,3 +626,13 @@
 ## v572 — success needs a second read-back 12s later
 - report dialog: «وصل البلاغ واتسجل» only if the report nonce is still readable ~12s after the first confirmation; otherwise the honest message + the report stays queued for retry.
 - reason: v571's single read-back passed while the message was absent from all three mirrors 30s later (2/2 live attempts).
+
+## v573 — review fixes + full index + unhide all
+- index.json: 31,643 → 31,784 unique row ids (141 multi-book rows added; 0 rows removed) · refs 31,900 → 32,041 (same 257 pre-existing cross-section repeats)
+- narr.json: 31,643 → 31,784 ids · 97 rows merged into existing wording cards · 44 new single-row cards · 67 chapters unchanged
+- hidden.json: 772 → 0 (user decision «اظهر»); no row deleted from data.gz (31,784 rows unchanged)
+- visible count: 31,012 → 31,784
+- sw.js: data cache `sahih-data-v1` split from shell cache `sahih-v573` · shell FILES 30 → 14 entries
+- app.js: manifest part-total + part-length checks · ensureNarr for the ℹ️ button in search · buildNarr extracted · incremental buildGroups + idx/sidx init · rpFlush max 5 tries with exponential backoff · Esc closes the report dialog · .altb badge class (dark mode) · corrupted read-log warning
+- report box: no delivery promise; copy offered on both branches
+- gate 14/14 PASS

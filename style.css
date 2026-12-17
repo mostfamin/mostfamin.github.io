@@ -363,3 +363,7 @@ html.dark .card .takh.tail{color:#9fb3a8}
 .pz .aya{color:#b3261e;font-size:1em}
 html.dark .pz .aya{color:#f2a189}
 #printRoot .pmatn .pz .aya{color:#8c1d18}
+
+/* v573: شارة «إسناد آخر» بقت كلاس بدل ستايل مضمّن، عشان تتلوّن صح في الوضع الليلي */
+.altb{display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle}
+html.dark .altb{color:#e2c08a;border-color:#6d5a34}

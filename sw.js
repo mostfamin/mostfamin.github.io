@@ -1,18 +1,27 @@
-const CACHE = 'sahih-v572';
-const FILES = ['./', './index.html', './app.js', './pbounds.js', './style.css', './dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './logo.webp', './hidden.json', './weak.json', './alias.json', './narr.json', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'sahih-v573';
+// v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
+const DATA = 'sahih-data-v1';
+const FILES = ['./', './index.html', './app.js', './pbounds.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png'];
+const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json'];
+const isData = (u) => DATA_FILES.some((f) => u.pathname.endsWith(f.slice(1)));
 // files the app cannot start without: a cache missing any of these must never replace a working one
 const CORE = ['./index.html', './app.js', './pbounds.js', './style.css', './dman.json', './d0.gz', './index.json', './hidden.json'];
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    const older = (await caches.keys()).filter((k) => k !== CACHE);
+    const d = await caches.open(DATA);
     await Promise.all(FILES.map(async (f) => {
       try { await c.add(f); }
       catch (err) {
-        for (const k of older) {
+        const ks = (await caches.keys()).filter((k) => k !== CACHE);
+        for (const k of ks) {
           try { const m = await caches.match(f, { cacheName: k, ignoreSearch: true }); if (m) { await c.put(f, m); return; } } catch (e2) {}
         }
       }
+    }));
+    // البيانات: تنزيل مرة واحدة بس؛ بعد كده كاش البيانات بيفضل ويُحدَّث من الشبكة عند الاستخدام
+    await Promise.all(DATA_FILES.map(async (f) => {
+      try { if (await d.match(f, { ignoreSearch: true })) return; await d.add(f); } catch (err) {}
     }));
     await self.skipWaiting();
   })());
@@ -20,11 +29,14 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
+    const d = await caches.open(DATA);
     let complete = true;
-    for (const f of CORE) { if (!(await c.match(f, { ignoreSearch: true }))) { complete = false; break; } }
+    for (const f of CORE) {
+      if (!(await c.match(f, { ignoreSearch: true })) && !(await d.match(f, { ignoreSearch: true }))) { complete = false; break; }
+    }
     if (complete) {
       const ks = await caches.keys();
-      await Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await Promise.all(ks.filter((k) => k !== CACHE && k !== DATA).map((k) => caches.delete(k)));
     }
     await self.clients.claim();
   })());
@@ -33,8 +45,14 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;
+  const bucket = isData(u) ? DATA : CACHE;
   e.respondWith(
-    fetch(e.request, { cache: 'no-cache' }).then((r) => { if (r && r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, cp)).catch(() => {}); } return r; })
-      .catch(() => caches.match(e.request, { ignoreSearch: true }).then((m) => m || Response.error()))
+    fetch(e.request, { cache: 'no-cache' }).then((r) => {
+      if (r && r.ok && r.status === 200) { const cp = r.clone(); caches.open(bucket).then((c) => c.put(e.request, cp)).catch(() => {}); }
+      return r;
+    }).catch(async () => {
+      const hit = (await caches.match(e.request, { ignoreSearch: true, cacheName: bucket })) || (await caches.match(e.request, { ignoreSearch: true }));
+      return hit || Response.error();
+    })
   );
 });

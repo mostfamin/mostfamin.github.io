@@ -436,12 +436,14 @@ async function loadParts(onPartial, onFull) {
   p0P.catch(() => {});
   const man = await manP;
   if (!man || !Array.isArray(man.parts) || !man.parts.length || !man.total) throw new Error('manifest');
+  // v573: تحقق من مطابقة الأجزاء للمانيفست قبل العرض — جزء ناقص أو قديم كان بيدخل صفوف فاضية من غير ما حد ياخد باله
+  if (man.parts.reduce((s, p) => s + (p.n || 0), 0) !== man.total) throw new Error('manifest-total');
   TOTAL = man.total;
   const all = new Array(TOTAL);
-  const fill = async (p) => { const a = await gunzipJson(await getFile(p.f, isGz)); if (!Array.isArray(a)) throw new Error('part'); for (let j = 0; j < a.length; j++) all[p.s + j] = a[j]; };
+  const fill = async (p) => { const a = await gunzipJson(await getFile(p.f, isGz)); if (!Array.isArray(a) || a.length !== p.n) throw new Error('part'); for (let j = 0; j < a.length; j++) all[p.s + j] = a[j]; };
   const p0 = man.parts[0];
   const a0 = await gunzipJson(p0.f === 'd0.gz' ? await p0P : await getFile(p0.f, isGz));
-  if (!Array.isArray(a0)) throw new Error('part');
+  if (!Array.isArray(a0) || a0.length !== p0.n) throw new Error('part');
   for (let j = 0; j < a0.length; j++) all[p0.s + j] = a0[j];
   await coreP;
   onPartial(all.slice(0, p0.s + p0.n));
@@ -600,6 +602,7 @@ function renderResults() {
   let hh = '';
   results.slice(spg * LIMIT, (spg + 1) * LIMIT).forEach((i, n) => { hh += cardHTML(i, ar(spg * LIMIT + n + 1), '', !!locateIdx(i)); });
   $('list').innerHTML = hh;
+  if (!NARR && !narrFailed && results.length) ensureNarr().then((ok) => { if (ok && !$('searchView').hidden) renderResults(); });
   const np = Math.ceil(results.length / LIMIT);
   decorNotes($('list'));
   hlApply($('list'), snorm($('q').value), $('exact').checked);
@@ -1131,6 +1134,35 @@ function qmatn(t) {
 const keyOf = (t) => mkey(qmatn(t));
 let NGSTAT = { cards: 0, absorbed: 0, groups: 0 };
 let NARMAX = 0;
+function buildNarr(n) {
+  NARR = n; NG = []; NCH = [];
+  NARMAX = 0;
+  NARR.g.forEach(([ch, cs]) => cs.forEach((ws) => ws.forEach((rs) => rs.forEach((r) => { if (r > NARMAX) NARMAX = r; }))));
+  NARMAX += 1;
+  ROWGI = new Map();
+  NARR.g.forEach(([ch, cs]) => {
+    cs.forEach((ws) => {
+      const wl = [];
+      ws.forEach((rs) => { const vis = rs.filter((r) => r < rows.length && !HID.has(r)); if (vis.length) wl.push(vis); });
+      if (!wl.length) return;
+      const all = [].concat.apply([], wl);
+      NG.push([ch, [{ wl: wl, all: all, r: wl[0][0] }]]);
+    });
+  });
+  NG.forEach((cs, gi) => { cs[1][0].all.forEach((r) => { if (!ROWGI.has(r)) ROWGI.set(r, gi); }); });
+  let cards = 0;
+  NG.forEach(([ch, cs]) => { cards += cs.length; });
+  NCH = [{ ch: 0, i: 0, n: NG.length }];
+  NGSTAT = { cards: cards, absorbed: 0, groups: NG.length };
+}
+// v573: narr.json كان بيتحمّل بس لما تفتح «صحيح الكتب الستة»، فزر ℹ️ في نتائج البحث مكانش بيظهر قبلها
+let narrP = null, narrFailed = false;
+function ensureNarr() {
+  if (NARR) return Promise.resolve(true);
+  if (narrP) return narrP;
+  narrP = getFile('narr.json', asJson).then((n) => { buildNarr(n); return true; }).catch(() => { narrP = null; narrFailed = true; return false; });
+  return narrP;
+}
 async function openNarr() {
   const v = $('browseView');
   if (NARR && rows.length < NARMAX) {
@@ -1140,27 +1172,7 @@ async function openNarr() {
   }
   if (!NARR) {
     v.innerHTML = '<p class="muted">بيجهّز الأحاديث…</p>';
-    try { NARR = await getFile('narr.json', asJson); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
-    NG = []; NCH = [];
-    NARMAX = 0;
-    NARR.g.forEach(([ch, cs]) => cs.forEach((ws) => ws.forEach((rs) => rs.forEach((r) => { if (r > NARMAX) NARMAX = r; }))));
-    NARMAX += 1;
-    ROWGI = new Map();
-    NARR.g.forEach(([ch, cs]) => {
-      cs.forEach((ws) => {
-        const wl = [];
-        ws.forEach((rs) => { const vis = rs.filter((r) => r < rows.length && !HID.has(r)); if (vis.length) wl.push(vis); });
-        if (!wl.length) return;
-        const all = [].concat.apply([], wl);
-        const card = { wl: wl, all: all, r: wl[0][0] };
-        NG.push([ch, [card]]);
-      });
-    });
-    NG.forEach((cs, gi) => { cs[1][0].all.forEach((r) => { if (!ROWGI.has(r)) ROWGI.set(r, gi); }); });
-    let cards = 0;
-    NG.forEach(([ch, cs]) => { cards += cs.length; });
-    NCH = [{ ch: 0, i: 0, n: NG.length }];
-    NGSTAT = { cards: cards, absorbed: 0, groups: NG.length };
+    try { buildNarr(await getFile('narr.json', asJson)); } catch (e) { v.innerHTML = '<button type="button" class="back" data-act="books">› كل الكتب</button><p class="muted">تعذر تحميل الأحاديث.</p>'; return; }
   }
   if (bk === 99) { renderNarr(); }
 }
@@ -1352,15 +1364,18 @@ let LISTS = [], lv = '', lpg = 0, curI = -1, LSEL = -1;
 const fpr = (i) => idx[i].slice(0, 40);
 // ---- merged cards: exact-wording duplicates (same normalized letters, ة kept distinct) collapse into one card ----
 function mnorm(s) { return nz(s, true); }
+let GMAP = null, GBUILT = 0;
 function buildGroups() {
-  GRP = []; gOf = new Array(rows.length).fill(-1);
-  const gm = new Map();
-  for (let i = 0; i < rows.length; i++) {
+  if (!GMAP || GBUILT > rows.length) { GRP = []; gOf = new Array(rows.length).fill(-1); GMAP = new Map(); GBUILT = 0; }
+  else if (gOf.length !== rows.length) gOf.length = rows.length;
+  const gm = GMAP;
+  for (let i = GBUILT; i < rows.length; i++) {
     if (HID.has(i)) continue;
-    const k = mnorm(rows[i][0]) || ('#' + i);
+    const k = (rows[i][0].indexOf('\u0629') < 0 ? idx[i] : mnorm(rows[i][0])) || ('#' + i);
     if (gm.has(k)) { const g = gm.get(k); GRP[g].rows.push(i); gOf[i] = g; }
     else { const g = GRP.length; GRP.push({ rows: [i], rep: i, books: rows[i][1] }); gm.set(k, g); gOf[i] = g; }
   }
+  GBUILT = rows.length;
   GRP.forEach((g) => {
     g.rows.sort((a, b) => (BOOK_NAMES.findIndex((n) => rows[a][1].includes(n)) - BOOK_NAMES.findIndex((n) => rows[b][1].includes(n))) || a - b);
     g.rep = g.rows[0];
@@ -1381,7 +1396,7 @@ const LOCI = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"
 const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="currentColor"><circle cx="9" cy="6.5" r="1.5"/><circle cx="15" cy="6.5" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="17.5" r="1.5"/><circle cx="15" cy="17.5" r="1.5"/></g></svg>';
 function cardHTML(i, num, extra, loc, mv, gi) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
-  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span style="display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle">إسناد آخر</span>' : '') + matnHTML(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
+  return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span class="altb">إسناد آخر</span>' : '') + matnHTML(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
     '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
@@ -1691,9 +1706,14 @@ async function rpFlush() {
     const left = [];
     for (const r of q) {
       if (!r.nonce) r.nonce = rpNonce();
+      const tries = r.tries || 0;
+      if (tries >= 5) continue;                    // v573: بدل إعادة لا نهائية كل ٤٥ ثانية
+      if (r.next && Date.now() < r.next) { left.push(r); continue; }
       if (await rpConfirm(r.nonce)) continue;
-      try { await rpPost(r); } catch (e) { left.push(r); continue; }
-      if (!(await rpConfirm(r.nonce))) left.push(r);
+      try { await rpPost(r); } catch (e) { r.tries = tries + 1; r.next = Date.now() + Math.min(1800000, 30000 * Math.pow(2, tries)); left.push(r); continue; }
+      if (await rpConfirm(r.nonce)) continue;
+      r.tries = tries + 1; r.next = Date.now() + Math.min(1800000, 30000 * Math.pow(2, tries));
+      left.push(r);
     }
     rpSave(left.slice(-20));
   } finally { rpBusy = false; }
@@ -1708,33 +1728,35 @@ document.addEventListener('click', (e) => {
   $('rpTxt').value = ''; $('rpMsg').textContent = ''; $('rpSend').disabled = false; $('rpOv').hidden = false; $('rpTxt').focus();
 });
 $('rpClose').addEventListener('click', () => { $('rpOv').hidden = true; rpI = -1; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('rpOv').hidden) { $('rpOv').hidden = true; rpI = -1; } });
 $('rpOv').addEventListener('click', (e) => { if (e.target === $('rpOv')) { $('rpOv').hidden = true; rpI = -1; } });
 $('rpSend').addEventListener('click', async () => {
-  const t = $('rpTxt').value.trim(); if (!t) { $('rpMsg').textContent = 'اكتب المشكلة الأول.'; return; }
+  const t = $('rpTxt').value.trim(); if (!t) { $('rpMsg').textContent = 'اكتب المشكلة أولًا.'; return; }
   if ($('rpBot').value) { $('rpOv').hidden = true; return; }
   const i = rpI; if (!rows[i]) return;
   let last = 0; try { last = +localStorage.getItem(RTS) || 0; } catch (e) {}
-  if (Date.now() - last < 15000) { $('rpMsg').textContent = 'استنى شوية قبل ما تبعت بلاغ تاني.'; return; }
+  if (Date.now() - last < 15000) { $('rpMsg').textContent = 'انتظر قليلًا قبل إرسال بلاغ آخر.'; return; }
   const r = { i: i, book: rows[i][1], msg: 'رقم الحديث: ' + i + '\nالكتاب: ' + rows[i][1] + '\nالنص: ' + rows[i][0].slice(0, 400) + '\nالمشكلة: ' + t, ts: Date.now(), nonce: rpNonce() };
-  $('rpSend').disabled = true; $('rpMsg').textContent = 'بيرسل…';
+  $('rpSend').disabled = true; $('rpMsg').textContent = 'جارٍ الإرسال…';
   try {
     const ids = await rpPost(r);
     try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {}
-    $('rpMsg').textContent = 'اتقبل البلاغ، بنتأكد إنه اتسجل…';
-    let ok = await rpConfirm(r.nonce);
-    // v572: التأكيد لازم يفضل موجود بعد ١٢ ثانية كمان — الرسالة ساعات بتظهر لحظة وبعدين تختفي
-    if (ok) { await new Promise((z) => setTimeout(z, 12000)); ok = await rpConfirm(r.nonce); }
+    $('rpMsg').textContent = 'استلمت الخدمة البلاغ، ونتحقق من تسجيله…';
+    // v573: الظهور عند الخدمة مش دليل على الحفظ — البلاغ بيختفي من المرايا بعد ثوانٍ، فالنص ما يوعدش بحفظ
+    const ok = await rpConfirm(r.nonce);
     if (ok) {
-      $('rpMsg').textContent = 'وصل البلاغ واتسجل، جزاك الله خيرًا.';
-      setTimeout(() => { $('rpOv').hidden = true; }, 1800);
+      let copiedOk = false;
+      try { await copyText('بلاغ عن مشكلة في حديث\n' + r.msg); copiedOk = true; } catch (e3) {}
+      $('rpMsg').textContent = 'ظهر البلاغ عند الخدمة، لكن لا يمكن التأكد من حفظه عند المشرف.' + (copiedOk ? ' نُسخ نصه — احتفظ به للاحتياط.' : '');
+      setTimeout(() => { $('rpOv').hidden = true; }, 4500);
     } else {
       // البلاغ مش بيضيع: بيتحفظ هنا والتطبيق بيعيد المحاولة لوحده لحد ما يتسجل
-      const q = rpQueue(); q.push(r); rpSave(q.slice(-20));
+      const q = rpQueue(); q.push(Object.assign({}, r, { tries: 0, next: 0 })); rpSave(q.slice(-20));
       let copied = false;
       try { await copyText('بلاغ عن مشكلة في حديث\n' + r.msg); copied = true; } catch (e3) {}
       $('rpMsg').textContent = copied
-        ? 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. هنعيد المحاولة لوحدنا، ونسخنا نص البلاغ كمان — لو تحب ابعته نسخة احتياطية.'
-        : 'الخدمة استلمت البلاغ لكن لسه مش متأكد إنه اتسجل عندنا. هنعيد المحاولة لوحدنا. لو تحب ابعته نسخة احتياطية على واتساب.';
+        ? 'استلمت الخدمة البلاغ، ولم يتأكد تسجيله بعد. نُسخ نصه — احتفظ به، وسيُعاد إرساله تلقائيًا حتى خمس محاولات.'
+        : 'استلمت الخدمة البلاغ، ولم يتأكد تسجيله بعد. سيُعاد إرساله تلقائيًا حتى خمس محاولات؛ ولو أردت نسخة احتياطية فابعته على واتساب.';
       $('rpSend').disabled = false;
       setTimeout(() => { $('rpOv').hidden = true; }, 6000);
     }
@@ -1786,10 +1808,12 @@ async function copyText(s) {
   try { const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
 }
 function refreshHearts() { document.querySelectorAll('.hb').forEach((b) => { const on = inFav(+b.dataset.i); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const jb = e.target.closest('.jb'); if (!jb) return;
-  const rep = +jb.dataset.jump, loc = rows[rep] ? locateIdx(rep) : null;
-  if (!loc) { jb.hidden = true; toast('مفيش موضع للحديث ده في الفهرس'); return; }
+  const rep = +jb.dataset.jump;
+  if (!NARR) await ensureNarr();
+  const loc = rows[rep] ? locateIdx(rep) : null;
+  if (!loc) { toast('مفيش موضع للحديث ده في الفهرس'); return; }
   setMode('b'); bk = 99; nch = -1; npg = Math.floor(loc[2] / NPAGE); NSEL = -1; openNarr();
   setTimeout(() => {
     let hit = null;
@@ -1989,8 +2013,14 @@ $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.t
 
 function init(data) {
   rows = data; nbytes = Math.ceil((TOTAL || rows.length) / 8);
-  idx = rows.map((r) => norm(r[0]));
-  sidx = idx.map((t) => (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A')));
+  // v573: بناء تدريجي — init بيتنادى مرتين (جزء أول ثم الكل)، وكان بيعيد تطبيع ٣١٬٧٨٤ صف من الأول كل مرة
+  const start = (idx.length && idx.length <= rows.length) ? idx.length : 0;
+  if (!start) { idx = new Array(rows.length); sidx = new Array(rows.length); }
+  for (let i = start; i < rows.length; i++) {
+    const t = norm(rows[i][0]);
+    idx[i] = t;
+    sidx[i] = (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A'));
+  }
   buildGroups();
 // ---- ترحيل إعادة كتابة المتون (السنن الأربعة): المعرّف ثابت، البصمة بتتغير ----
 // المفضلة والملاحظات محفوظة كـ[rowIndex, أول ٤٠ حرف من المتن, ...]. بعد ما السند يتشال من أول المتن
@@ -2119,6 +2149,12 @@ function migrateStores() {
   migrateRetext();
   let saved = '';
   try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  if (!bitsDirty && saved) {
+    // v573: كود قراءة ناقص أو تالف كان بيرجع أصفارًا في صمت — ننبّه بدل ما التقدّم يختفي
+    let bad = false;
+    try { if (saved.length < Math.ceil(nbytes / 3) * 4) bad = true; } catch (e) {}
+    if (bad) { try { $('psave').textContent = 'تعذّر قراءة سجل القراءة المحفوظ؛ يمكنك استعادته من كود النسخة الاحتياطية.'; } catch (e) {} }
+  }
   bits = bitsDirty ? bits : decode(saved);
   const full = !TOTAL || rows.length >= TOTAL;
   if (full) { STORE_OK = true; loadLists(); loadNotes(); if (bitsDirty) save(); }
