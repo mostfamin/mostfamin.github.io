@@ -86,13 +86,15 @@ var OWN = (function () {
     var matn = card.querySelector('.matn'); if (!matn || !matn.contains(r.commonAncestorContainer)) return;
     var rd = card.querySelector('.rd'); if (!rd) return;
     var o = offsets(matn, r); if (!o) return;
-    sel = { row: +rd.dataset.i, s: o[0], e: o[1], card: card, text: s.toString().slice(0, 40) };
+    sel = { row: +rd.dataset.i, s: o[0], e: o[1], card: card, text: s.toString().slice(0, 200) };
     var h = document.getElementById('ownHint');
-    if (h) h.textContent = 'محدد: «' + sel.text + '»';
+    if (h) h.textContent = 'محدد: «' + sel.text.slice(0, 40) + '»';
   }
   function add(ed) {
     if (!sel) { toast('حدّد نصًا أولًا'); return; }
-    var k = sel.row; (edits[k] = edits[k] || []).push({ s: sel.s, e: sel.e, kind: ed.kind, val: ed.val || '' });
+    var k = sel.row, src = rowText(k);
+    var txt = sel.text || '';
+    (edits[k] = edits[k] || []).push({ s: sel.s, e: sel.e, kind: ed.kind, val: ed.val || '', t: txt, h: src ? h32(src) : '' });
     save(); repaint(); toast('اتسجل التعديل');
   }
   function act(o) {
@@ -112,13 +114,45 @@ var OWN = (function () {
     else if (o === 'exp') exportEdits();
     else if (o === 'off') { setFlag('0'); location.reload(); }
   }
+  function h32(str) {
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  function letters(s) { return String(s).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''); }
+  function rowText(i) { try { return (window.rows && rows[i] && rows[i][0]) || ''; } catch (e) { return ''; } }
+  function restore(card) {
+    if (card.__ownHTML === undefined) return;
+    card.innerHTML = card.__ownHTML;
+  }
+  function markReview(card, bad) {
+    var m = card.querySelector('.ownbad');
+    if (bad) {
+      if (!m) {
+        m = document.createElement('div');
+        m.className = 'ownbad';
+        m.textContent = 'تعديل محتاج مراجعة (النص اتغيّر)';
+        card.appendChild(m);
+      }
+    } else if (m) m.remove();
+  }
   function apply(card) {
-    if (card.dataset.own === '1') return;
     var rd = card.querySelector('.rd'); if (!rd) return;
-    var eds = (edits[+rd.dataset.i] || []).slice().sort(function (a, b) { return b.s - a.s; });
-    if (!eds.length) return;
+    var i = +rd.dataset.i;
+    var eds = (edits[i] || []);
+    if (card.__ownHTML === undefined) card.__ownHTML = card.innerHTML;
+    if (!eds.length) { markReview(card, false); return; }
     var matn = card.querySelector('.matn'); if (!matn) return;
-    eds.forEach(function (ed) {
+    var src = rowText(i);
+    var srcH = src ? h32(src) : '';
+    var bad = false;
+    var list = eds.slice().sort(function (a, b) { return b.s - a.s; });
+    list.forEach(function (ed) {
+      if (ed.h && srcH && ed.h !== srcH) { bad = true; return; }
+      if (ed.t && ed.t.length) {
+        var at = matn.textContent.slice(ed.s, ed.s + ed.t.length);
+        if (letters(at) !== letters(ed.t)) { bad = true; return; }
+      }
       var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, sn = null, so = 0, en = null, eo = 0;
       while ((n = w.nextNode())) {
         var len = n.nodeValue.length;
@@ -126,7 +160,7 @@ var OWN = (function () {
         if (!en && pos + len >= ed.e) { en = n; eo = ed.e - pos; }
         pos += len;
       }
-      if (!sn || !en) return;
+      if (!sn || !en) { bad = true; return; }
       var r = document.createRange(); r.setStart(sn, so); r.setEnd(en, eo);
       try {
         if (ed.kind === 'del') {
@@ -148,15 +182,26 @@ var OWN = (function () {
           sp.appendChild(frag);
           r.insertNode(sp);
         }
-      } catch (e) {}
+      } catch (e) { bad = true; }
     });
+    markReview(card, bad);
     card.dataset.own = '1';
   }
   function repaint() {
-    document.querySelectorAll('article.card').forEach(function (c) { delete c.dataset.own; });
+    document.querySelectorAll('article.card').forEach(function (c) {
+      restore(c);
+      delete c.dataset.own;
+    });
     paint();
   }
-  function paint() { if (!on) return; document.querySelectorAll('article.card').forEach(apply); }
+  function paint() {
+    if (!on) return;
+    document.querySelectorAll('article.card').forEach(function (c) {
+      if (c.dataset.own === '1') return;
+      restore(c);
+      apply(c);
+    });
+  }
   function listEdits() {
     var rows = Object.keys(edits);
     if (!rows.length) { toast('مفيش تعديلات محلية'); return; }

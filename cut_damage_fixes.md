@@ -683,3 +683,8 @@
 ## v586 — report button hidden from cards (temporary)
 - RB_SHOW=false hides the ⚠️ button in card rows; the report form still opens from #report and sends as before
 - to restore: set RB_SHOW to true · sw.js: sahih-v586 · gate 14/14
+
+## v590 — owner edits: no stuck state, hardened anchors
+- every repaint rebuilds the card from its original HTML before applying the current edits, so undo brings deleted text back
+- each edit now stores the selected text and a short hash of the row's original text; if either does not match at apply time the edit is skipped and the card is marked "تعديل محتاج مراجعة"
+- sw.js: sahih-v590 · gate 14/14
