@@ -367,3 +367,10 @@ html.dark .pz .aya{color:#f2a189}
 /* v573: شارة «إسناد آخر» بقت كلاس بدل ستايل مضمّن، عشان تتلوّن صح في الوضع الليلي */
 .altb{display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle}
 html.dark .altb{color:#e2c08a;border-color:#6d5a34}
+
+/* owner edit mode */
+#ownBar{position:fixed;inset-inline:0;bottom:0;z-index:9999;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;background:#1b5e3b;color:#fff;font:600 12px/1.5 Tajawal,system-ui,sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.25)}
+#ownBar button{border:1px solid #ffffff55;background:#ffffff14;color:#fff;border-radius:8px;padding:6px 8px;font:inherit}
+#ownBar button:active{background:#ffffff33}
+#ownHint{flex:1 1 100%;font-size:11px;opacity:.9;margin-bottom:2px}
+html.ownon body{padding-bottom:84px}

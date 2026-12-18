@@ -649,3 +649,9 @@
 - method: prefix-only removal, so every cleaned row's display is a letter-exact suffix of the original — verified 0 mismatches
 - new file isnad.js (531 entries) · app.js renderRow applies it · sw.js v575, data cache carries isnad.js
 - index.json 32,041 refs · narr.json 31,784 ids · hidden 0 · gate 14/14 PASS
+
+## v577 — owner edit mode (local, hidden)
+- own.js: activates only with #own=MSTF-1425 or the stored flag · toolbar: blue/brown/red/custom/size+/size-/delete/undo/list/export/exit
+- edits live in localStorage (sahih.own.edits) keyed by row id + text offsets; data.gz untouched
+- export produces sahih-edits.json {v, app, generated, count, edits}
+- sw.js: sahih-v577, own.js in the shell cache · gate 14/14

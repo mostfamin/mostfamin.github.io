@@ -1,0 +1,135 @@
+/* وضع تعديل المالك — لا يظهر إلا بالكود. التعديلات محلية فقط، والنص الأصلي لا يتغيّر. */
+var OWN = (function () {
+  var KEY = 'MSTF-1425';
+  var LS = 'sahih.own.on', LE = 'sahih.own.edits';
+  var on = false, edits = {}, sel = null;
+  var COLORS = { blue: '#0d47a1', brown: '#8a6d3b', red: '#b3261e' };
+  function load() { try { edits = JSON.parse(localStorage.getItem(LE) || '{}') || {}; } catch (e) { edits = {}; } }
+  function save() { try { localStorage.setItem(LE, JSON.stringify(edits)); } catch (e) {} }
+  function count() { var n = 0; for (var k in edits) n += edits[k].length; return n; }
+  function boot() {
+    try { on = localStorage.getItem(LS) === '1'; } catch (e) {}
+    load();
+    if (!on && /(?:^|[#&])own=([^&]+)/.test(location.hash)) {
+      var m = location.hash.match(/(?:^|[#&])own=([^&]+)/);
+      if (decodeURIComponent(m[1]) === KEY) { on = true; try { localStorage.setItem(LS, '1'); } catch (e) {} }
+    }
+    if (on) enable();
+  }
+  function enable() {
+    document.documentElement.classList.add('ownon');
+    var bar = document.createElement('div');
+    bar.id = 'ownBar';
+    bar.innerHTML = '<span id="ownHint">وضع التعديل: حدّد نصًا في الحديث</span>' +
+      '<button data-o="blue">أزرق</button><button data-o="brown">أسمر</button><button data-o="red">أحمر</button>' +
+      '<button data-o="color">لون…</button><button data-o="big">حجم+</button><button data-o="small">حجم−</button>' +
+      '<button data-o="del">حذف</button><button data-o="undo">رجوع</button>' +
+      '<button data-o="list">تعديلاتي</button><button data-o="exp">تصدير</button><button data-o="off">خروج</button>';
+    document.body.appendChild(bar);
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return; act(b.dataset.o);
+    });
+    document.addEventListener('selectionchange', pick);
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('#ownBar')) return;
+      setTimeout(paint, 30);
+    });
+    paint();
+    setInterval(paint, 1200);
+  }
+  function cardOf(node) { var el = node && (node.nodeType === 1 ? node : node.parentElement); return el ? el.closest('article.card') : null; }
+  function offsets(matn, range) {
+    var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, s = -1, e = -1;
+    while ((n = w.nextNode())) {
+      var len = n.nodeValue.length;
+      if (n === range.startContainer) s = pos + range.startOffset;
+      if (n === range.endContainer) e = pos + range.endOffset;
+      pos += len;
+    }
+    return (s >= 0 && e > s) ? [s, e] : null;
+  }
+  function pick() {
+    var s = window.getSelection(); if (!s || !s.rangeCount || s.isCollapsed) return;
+    var r = s.getRangeAt(0), card = cardOf(r.commonAncestorContainer); if (!card) return;
+    var matn = card.querySelector('.matn'); if (!matn || !matn.contains(r.commonAncestorContainer)) return;
+    var rd = card.querySelector('.rd'); if (!rd) return;
+    var o = offsets(matn, r); if (!o) return;
+    sel = { row: +rd.dataset.i, s: o[0], e: o[1], card: card, text: s.toString().slice(0, 40) };
+    var h = document.getElementById('ownHint');
+    if (h) h.textContent = 'محدد: «' + sel.text + '»';
+  }
+  function add(ed) {
+    if (!sel) { toast('حدّد نصًا أولًا'); return; }
+    var k = sel.row; (edits[k] = edits[k] || []).push({ s: sel.s, e: sel.e, kind: ed.kind, val: ed.val || '' });
+    save(); paint(); toast('اتسجل التعديل');
+  }
+  function act(o) {
+    if (o === 'blue') add({ kind: 'color', val: COLORS.blue });
+    else if (o === 'brown') add({ kind: 'color', val: COLORS.brown });
+    else if (o === 'red') add({ kind: 'color', val: COLORS.red });
+    else if (o === 'color') { var v = prompt('لون (كود مثل #b3261e):', '#b3261e'); if (v) add({ kind: 'color', val: v }); }
+    else if (o === 'big') add({ kind: 'size', val: '1.25em' });
+    else if (o === 'small') add({ kind: 'size', val: '.82em' });
+    else if (o === 'del') add({ kind: 'del' });
+    else if (o === 'undo') {
+      if (!sel) { toast('حدّد نصًا في الحديث المطلوب'); return; }
+      var a = edits[sel.row] || []; if (!a.length) { toast('مفيش تعديلات على الحديث ده'); return; }
+      a.pop(); if (!a.length) delete edits[sel.row]; save(); paint(); toast('اتشال آخر تعديل');
+    }
+    else if (o === 'list') listEdits();
+    else if (o === 'exp') exportEdits();
+    else if (o === 'off') { try { localStorage.setItem(LS, '0'); } catch (e) {} location.reload(); }
+  }
+  function apply(card) {
+    var rd = card.querySelector('.rd'); if (!rd) return;
+    var eds = (edits[+rd.dataset.i] || []).slice().sort(function (a, b) { return b.s - a.s; });
+    if (!eds.length) return;
+    var matn = card.querySelector('.matn'); if (!matn) return;
+    eds.forEach(function (ed) {
+      var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, sn = null, so = 0, en = null, eo = 0;
+      while ((n = w.nextNode())) {
+        var len = n.nodeValue.length;
+        if (!sn && pos + len > ed.s) { sn = n; so = ed.s - pos; }
+        if (!en && pos + len >= ed.e) { en = n; eo = ed.e - pos; }
+        pos += len;
+      }
+      if (!sn || !en) return;
+      var r = document.createRange(); r.setStart(sn, so); r.setEnd(en, eo);
+      try {
+        if (ed.kind === 'del') r.deleteContents();
+        else {
+          var sp = document.createElement('span'); sp.className = 'oe';
+          if (ed.kind === 'color') sp.style.color = ed.val;
+          if (ed.kind === 'size') sp.style.fontSize = ed.val;
+          r.surroundContents(sp);
+        }
+      } catch (e) {}
+    });
+  }
+  function paint() { if (!on) return; document.querySelectorAll('article.card').forEach(apply); }
+  function listEdits() {
+    var rows = Object.keys(edits);
+    if (!rows.length) { toast('مفيش تعديلات محلية'); return; }
+    var txt = rows.map(function (r) { return 'صف ' + r + ': ' + edits[r].length + ' تعديل'; }).join('\n');
+    if (confirm('تعديلاتي:\n' + txt + '\n\nامسح كل تعديلات صف واحد؟ اكتب رقمه في السؤال التالي.')) {
+      var r = prompt('رقم الصف اللي عايز تمسح تعديلاته:', rows[0]);
+      if (r && edits[r]) { delete edits[r]; save(); paint(); toast('اتمسحت'); }
+    }
+  }
+  function exportEdits() {
+    var out = { v: 1, app: 'sahih-kutub', generated: new Date().toISOString(), count: count(), edits: edits };
+    var s = JSON.stringify(out);
+    var done = function () { toast('اتصدّرت ' + count() + ' تعديل'); };
+    if (navigator.share) { navigator.share({ title: 'تعديلاتي', text: s }).then(done).catch(function () {}); }
+    else if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(s).then(done).catch(function () { prompt('انسخ التعديلات:', s); }); }
+    else prompt('انسخ التعديلات:', s);
+    try {
+      var b = new Blob([s], { type: 'application/json' }), u = URL.createObjectURL(b), a = document.createElement('a');
+      a.href = u; a.download = 'sahih-edits.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(u); }, 3000);
+    } catch (e) {}
+  }
+  document.addEventListener('DOMContentLoaded', boot);
+  if (document.readyState !== 'loading') boot();
+  return { on: function () { return on; }, paint: paint, key: KEY };
+})();
