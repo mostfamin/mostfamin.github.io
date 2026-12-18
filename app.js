@@ -1125,7 +1125,7 @@ function narrCard(c, n, gi) {
     const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
     body += '<p class="matn">' + num + (whole && iE > q[0] ? matnHTML(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + matnHTML(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
-  return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
+  return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + owBtn(c.r) + lbBtn(c.r) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
     '</div></div></div>';
 }
