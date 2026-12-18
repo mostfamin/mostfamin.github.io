@@ -374,3 +374,11 @@ html.dark .altb{color:#e2c08a;border-color:#6d5a34}
 #ownBar button:active{background:#ffffff33}
 #ownHint{flex:1 1 100%;font-size:11px;opacity:.9;margin-bottom:2px}
 html.ownon body{padding-bottom:84px}
+
+/* owner edit colours, theme aware */
+.oe.oec-blue{color:#0d47a1}
+.oe.oec-brown{color:#8a6d3b}
+.oe.oec-red{color:#b3261e}
+html.dark .oe.oec-blue{color:#8ab4f8}
+html.dark .oe.oec-brown{color:#d7b98a}
+html.dark .oe.oec-red{color:#ff8a80}

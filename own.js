@@ -108,7 +108,10 @@ var OWN = (function () {
         } else {
           var frag = r.extractContents();
           var sp = document.createElement('span'); sp.className = 'oe';
-          if (ed.kind === 'color') sp.style.color = ed.val;
+          if (ed.kind === 'color') {
+            var preset = { '#0d47a1': 'oec-blue', '#8a6d3b': 'oec-brown', '#b3261e': 'oec-red' }[String(ed.val).toLowerCase()];
+            if (preset) sp.classList.add(preset); else sp.style.color = ed.val;
+          }
           if (ed.kind === 'size') sp.style.fontSize = ed.val;
           sp.appendChild(frag);
           r.insertNode(sp);
