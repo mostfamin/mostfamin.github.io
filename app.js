@@ -1690,6 +1690,9 @@ function owBtn(i) {
   if (typeof OWN === 'undefined' || !OWN.on || !OWN.on()) return '';
   return '<button type="button" class="ob" data-i="' + i + '" aria-label="تعديل الحديث" title="تعديل"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></button>';
 }
+// مؤقت (بطلب من مصطفى، ١٨ ديسمبر): زرار ⚠️ مخفي من شريط البطاقات لحد ما يخلص التعديلات.
+// الفورم شغال على #report — رجّع الزرار بتغيير RB_SHOW لـ true بس.
+const RB_SHOW = false;
 function rbBtn(i) {
   if (!RB_SHOW) return '';
   return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5"/><path d="M12 17.8v.2"/></svg></button>';
