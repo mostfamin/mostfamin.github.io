@@ -61,7 +61,7 @@ var OWN = (function () {
   function add(ed) {
     if (!sel) { toast('حدّد نصًا أولًا'); return; }
     var k = sel.row; (edits[k] = edits[k] || []).push({ s: sel.s, e: sel.e, kind: ed.kind, val: ed.val || '' });
-    save(); paint(); toast('اتسجل التعديل');
+    save(); repaint(); toast('اتسجل التعديل');
   }
   function act(o) {
     if (o === 'blue') add({ kind: 'color', val: COLORS.blue });
@@ -74,13 +74,14 @@ var OWN = (function () {
     else if (o === 'undo') {
       if (!sel) { toast('حدّد نصًا في الحديث المطلوب'); return; }
       var a = edits[sel.row] || []; if (!a.length) { toast('مفيش تعديلات على الحديث ده'); return; }
-      a.pop(); if (!a.length) delete edits[sel.row]; save(); paint(); toast('اتشال آخر تعديل');
+      a.pop(); if (!a.length) delete edits[sel.row]; save(); repaint(); toast('اتشال آخر تعديل');
     }
     else if (o === 'list') listEdits();
     else if (o === 'exp') exportEdits();
     else if (o === 'off') { try { localStorage.setItem(LS, '0'); } catch (e) {} location.reload(); }
   }
   function apply(card) {
+    if (card.dataset.own === '1') return;
     var rd = card.querySelector('.rd'); if (!rd) return;
     var eds = (edits[+rd.dataset.i] || []).slice().sort(function (a, b) { return b.s - a.s; });
     if (!eds.length) return;
@@ -114,6 +115,11 @@ var OWN = (function () {
         }
       } catch (e) {}
     });
+    card.dataset.own = '1';
+  }
+  function repaint() {
+    document.querySelectorAll('article.card').forEach(function (c) { delete c.dataset.own; });
+    paint();
   }
   function paint() { if (!on) return; document.querySelectorAll('article.card').forEach(apply); }
   function listEdits() {
@@ -122,7 +128,7 @@ var OWN = (function () {
     var txt = rows.map(function (r) { return 'صف ' + r + ': ' + edits[r].length + ' تعديل'; }).join('\n');
     if (confirm('تعديلاتي:\n' + txt + '\n\nامسح كل تعديلات صف واحد؟ اكتب رقمه في السؤال التالي.')) {
       var r = prompt('رقم الصف اللي عايز تمسح تعديلاته:', rows[0]);
-      if (r && edits[r]) { delete edits[r]; save(); paint(); toast('اتمسحت'); }
+      if (r && edits[r]) { delete edits[r]; save(); repaint(); toast('اتمسحت'); }
     }
   }
   function exportEdits() {
