@@ -1690,7 +1690,11 @@ function owBtn(i) {
   if (typeof OWN === 'undefined' || !OWN.on || !OWN.on()) return '';
   return '<button type="button" class="ob" data-i="' + i + '" aria-label="تعديل الحديث" title="تعديل"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>';
 }
+// مؤقت (بطلب من مصطفى، ١٨ ديسمبر): زرار ⚠️ مخفي من شريط البطاقات لحد ما يخلص التعديلات.
+// الفورم شغال زي ما هو على #report — رجّع الزرار بتغيير RB_SHOW لـ true بس.
+const RB_SHOW = false;
 function rbBtn(i) {
+  if (!RB_SHOW) return '';
   return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5"/><path d="M12 17.8v.2"/></svg></button>';
 }
 // ---- report a problem: in-app form -> public ntfy topic (read by the maintainer); queued while offline ----
