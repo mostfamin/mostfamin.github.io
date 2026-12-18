@@ -164,6 +164,17 @@ var OWN = (function () {
       }
     } else if (m) m.remove();
   }
+  function findIn(disp, txt, near) {
+    var A = arLetters(disp), B = arLetters(txt);
+    if (!B.s.length) return null;
+    var hits = [], at = A.s.indexOf(B.s);
+    while (at >= 0 && hits.length < 40) { hits.push(at); at = A.s.indexOf(B.s, at + 1); }
+    if (!hits.length) return null;
+    var want = hits[0], best = 1e9;
+    hits.forEach(function (h) { var d = Math.abs(h - near); if (d < best) { best = d; want = h; } });
+    var st = A.idx[want], en = A.idx[want + B.s.length - 1] + 1;
+    return (st === undefined || en <= st) ? null : [st, en];
+  }
   function apply(card) {
     var rd = card.querySelector('.rd'); if (!rd) return;
     var i = +rd.dataset.i;
@@ -178,13 +189,14 @@ var OWN = (function () {
     list.forEach(function (ed) {
       if (!ed.t || !ed.h) { bad = true; return; }
       if (srcH && ed.h !== srcH) { bad = true; return; }
-      var at = matn.textContent.slice(ed.s, ed.s + ed.t.length);
-      if (letters(at) !== letters(ed.t)) { bad = true; return; }
+      var loc = findIn(matn.textContent, ed.t, ed.s);
+      if (!loc) { bad = true; return; }
+      var ds = loc[0], de = loc[1];
       var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, sn = null, so = 0, en = null, eo = 0;
       while ((n = w.nextNode())) {
         var len = n.nodeValue.length;
-        if (!sn && pos + len > ed.s) { sn = n; so = ed.s - pos; }
-        if (!en && pos + len >= ed.e) { en = n; eo = ed.e - pos; }
+        if (!sn && pos + len > ds) { sn = n; so = ds - pos; }
+        if (!en && pos + len >= de) { en = n; eo = de - pos; }
         pos += len;
       }
       if (!sn || !en) { bad = true; return; }
