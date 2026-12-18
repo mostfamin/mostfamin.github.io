@@ -1760,6 +1760,13 @@ document.addEventListener('click', (e) => {
   rpI = i; $('rpInfo').textContent = 'رقم الحديث ' + i + ' · ' + rows[i][1] + ' · ' + rows[i][0].replace(/[\u200f\u200e]/g, '').slice(0, 120) + '…';
   $('rpTxt').value = ''; $('rpMsg').textContent = ''; $('rpSend').disabled = false; $('rpOv').hidden = false; $('rpTxt').focus();
 });
+function openReport(i) {
+  rpI = (rows[i] ? i : -1);
+  $('rpInfo').textContent = rpI >= 0 ? ('رقم الحديث ' + i + ' · ' + rows[i][1] + ' · ' + rows[i][0].replace(/[\u200f\u200e]/g, '').slice(0, 120) + '…') : 'بلاغ عام';
+  $('rpTxt').value = ''; $('rpMsg').textContent = ''; $('rpSend').disabled = false; $('rpOv').hidden = false; $('rpTxt').focus();
+}
+if (/(^|[#&])report(=|&|$)/.test(location.hash)) setTimeout(() => openReport(-1), 900);
+window.addEventListener('hashchange', () => { if (/(^|[#&])report(=|&|$)/.test(location.hash)) openReport(-1); });
 $('rpClose').addEventListener('click', () => { $('rpOv').hidden = true; rpI = -1; });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('rpOv').hidden) { $('rpOv').hidden = true; rpI = -1; } });
 $('rpOv').addEventListener('click', (e) => { if (e.target === $('rpOv')) { $('rpOv').hidden = true; rpI = -1; } });

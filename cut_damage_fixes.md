@@ -679,3 +679,7 @@
 ## v585 — per-card edit button in owner mode
 - ⚙️ (.ob) appears in a card's action row only when the owner mode is on; tapping it marks that card for editing (dashed outline) and keeps the ⚠️ report button untouched
 - normal mode renders no ⚙️ at all · sw.js: sahih-v585 · gate 14/14
+
+## v586 — report button hidden from cards (temporary)
+- RB_SHOW=false hides the ⚠️ button in card rows; the report form still opens from #report and sends as before
+- to restore: set RB_SHOW to true · sw.js: sahih-v586 · gate 14/14
