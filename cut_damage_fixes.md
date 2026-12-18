@@ -665,3 +665,8 @@
 ## v582 — surah reference colour
 - .vref (e.g. [البقرة: ٢٣٨]): light #9a7b16 gold-brown, dark #e3c069 (lightened for contrast) · chosen by the owner from three options
 - sw.js: sahih-v582 · gate 14/14
+
+## v583 — info button opens the hadith in its original book
+- .jb (the ⓘ button) now resolves the row's own book and section (INDEX), opens that page and scrolls to the card instead of the "صحيح الكتب الستة" view
+- merged rows: opens the first book in order (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah) and shows "موجود في:" chips to move to the other books
+- fallback to the narr view only when the row has no index location · sw.js: sahih-v583 · gate 14/14

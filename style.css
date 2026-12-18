@@ -382,3 +382,7 @@ html.ownon body{padding-bottom:84px}
 html.dark .oe.oec-blue{color:#8ab4f8}
 html.dark .oe.oec-brown{color:#d7b98a}
 html.dark .oe.oec-red{color:#ff8a80}
+
+/* jump-to-source chips */
+.jchips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}
+.jlab{font-size:12px;color:var(--ink4)}

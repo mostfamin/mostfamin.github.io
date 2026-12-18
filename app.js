@@ -613,6 +613,28 @@ function renderResults() {
 }
 
 const SVG2 = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
+function bookLocs(rep) {
+  const want = repOf(rep), out = [];
+  for (let b = 0; b < INDEX.length; b++) {
+    const secs = INDEX[b].secs;
+    for (let j = 0; j < secs.length; j++) {
+      const arr = secs[j][1];
+      if (arr.indexOf(want) < 0 && arr.indexOf(rep) < 0) continue;
+      const seen = new Set(); let pos = -1, n = 0;
+      for (let k = 0; k < arr.length; k++) {
+        const i = arr[k], g = gOf[i];
+        if (g < 0 || seen.has(g)) continue;
+        seen.add(g);
+        if (i === want || repOf(i) === want) { pos = n; break; }
+        n++;
+      }
+      out.push({ b: b, j: j, pg: pos < 0 ? 0 : Math.floor(pos / PAGE), pos: pos });
+      break;
+    }
+  }
+  return out;
+}
+let JMP = null;
 function renderBrowse() {
   const v = $('browseView'); let h = '';
   if (bk === 99) { openNarr(); return; }
@@ -629,7 +651,8 @@ function renderBrowse() {
   } else {
     const secs = INDEX[bk].secs, seenG = new Set(), list = secs[sc][1].filter((i) => { const g = gOf[i]; if (g < 0 || seenG.has(g)) return false; seenG.add(g); return true; }), pages = Math.ceil(list.length / PAGE);
     if (pg >= pages) pg = Math.max(0, pages - 1);
-    h = '<button type="button" class="back" data-act="secs">› ' + BOOK_NAMES[bk] + '</button><h2 class="bh">كتاب ' + secs[sc][0] + '</h2><p class="muted">' + ar(list.length) + ' بطاقة · الصفحة ' + ar(pg + 1) + ' من ' + ar(pages) + '</p><div>' +
+    const jch = (JMP && JMP.locs.length > 1) ? '<div class="jchips"><span class="jlab">موجود في:</span>' + JMP.locs.map((L, k) => '<button type="button" class="chip' + (k === JMP.at ? ' on' : '') + '" data-jmpb="' + k + '">' + BOOK_NAMES[L.b] + '</button>').join('') + '</div>' : '';
+    h = '<button type="button" class="back" data-act="secs">› ' + BOOK_NAMES[bk] + '</button><h2 class="bh">كتاب ' + secs[sc][0] + '</h2>' + jch + '<p class="muted">' + ar(list.length) + ' بطاقة · الصفحة ' + ar(pg + 1) + ' من ' + ar(pages) + '</p><div>' +
       list.slice(pg * PAGE, (pg + 1) * PAGE).map((i, n) => cardHTML(i, ar(pg * PAGE + n + 1))).join('') + '</div><div class="pager">' +
       (pg > 0 ? '<button type="button" class="chip" data-act="prev">‹ السابق</button>' : sc > 0 ? '<button type="button" class="chip" data-act="prevsec">‹ الكتاب السابق</button>' : '<span></span>') +
       (pg < pages - 1 ? '<button type="button" class="chip on" data-act="next">التالي ›</button>' : sc < secs.length - 1 ? '<button type="button" class="chip on" data-act="nextsec">الكتاب التالي ›</button>' : '<span></span>') + '</div>';
@@ -1333,8 +1356,13 @@ $('browseView').addEventListener('click', (e) => {
     });
     return;
   }
-  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
-  else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
+  if (t.dataset.jmpb !== undefined && JMP && JMP.locs[+t.dataset.jmpb]) {
+    const L = JMP.locs[+t.dataset.jmpb];
+    JMP.at = +t.dataset.jmpb; bk = L.b; sc = L.j; pg = L.pg;
+    renderBrowse(); window.scrollTo(0, 0); jumpFlash(); return;
+  }
+  if (t.dataset.bk) { JMP = null; bk = +t.dataset.bk; sc = -1; if (bk === 99) { npg = 0; nch = -1; } }
+  else if (t.dataset.sc) { JMP = null; sc = +t.dataset.sc; pg = 0; }
   else {
     const a = t.dataset.act;
     if (a === 'nprev') npg--; else if (a === 'nnext') npg++;
@@ -1809,12 +1837,33 @@ async function copyText(s) {
   try { const ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
 }
 function refreshHearts() { document.querySelectorAll('.hb').forEach((b) => { const on = inFav(+b.dataset.i); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function jumpFlash() {
+  setTimeout(() => {
+    if (!JMP) return;
+    let hit = null;
+    document.querySelectorAll('#browseView article.card').forEach((c) => {
+      if (hit) return;
+      const b = c.querySelector('.rd');
+      if (b && +b.dataset.i === JMP.rep) hit = c;
+    });
+    if (hit) { hit.classList.add('jmp'); hit.scrollIntoView({ block: 'center' }); }
+    else window.scrollTo(0, 0);
+  }, 120);
+}
 document.addEventListener('click', async (e) => {
   const jb = e.target.closest('.jb'); if (!jb) return;
-  const rep = +jb.dataset.jump;
+  const rep = repOf(+jb.dataset.jump);
+  const locs = bookLocs(rep);
+  if (locs.length) {
+    JMP = { rep: rep, locs: locs, at: 0 };
+    setMode('b'); bk = locs[0].b; sc = locs[0].j; pg = locs[0].pg;
+    renderBrowse(); window.scrollTo(0, 0); jumpFlash();
+    return;
+  }
   if (!NARR) await ensureNarr();
   const loc = rows[rep] ? locateIdx(rep) : null;
   if (!loc) { toast('مفيش موضع للحديث ده في الفهرس'); return; }
+  JMP = null;
   setMode('b'); bk = 99; nch = -1; npg = Math.floor(loc[2] / NPAGE); NSEL = -1; openNarr();
   setTimeout(() => {
     let hit = null;
