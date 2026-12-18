@@ -96,12 +96,21 @@ var OWN = (function () {
       if (!sn || !en) return;
       var r = document.createRange(); r.setStart(sn, so); r.setEnd(en, eo);
       try {
-        if (ed.kind === 'del') r.deleteContents();
-        else {
+        if (ed.kind === 'del') {
+          var after = r.endContainer.nodeType === 3 ? r.endContainer.nodeValue.slice(r.endOffset) : '';
+          var before = r.startContainer.nodeType === 3 ? r.startContainer.nodeValue.slice(0, r.startOffset) : '';
+          r.deleteContents();
+          if (/\s$/.test(before) && /^\s/.test(after) && r.startContainer.nodeType === 3) {
+            var v = r.startContainer.nodeValue, k = r.startOffset;
+            if (v.slice(k, k + 1) === ' ') r.startContainer.nodeValue = v.slice(0, k) + v.slice(k + 1);
+          }
+        } else {
+          var frag = r.extractContents();
           var sp = document.createElement('span'); sp.className = 'oe';
           if (ed.kind === 'color') sp.style.color = ed.val;
           if (ed.kind === 'size') sp.style.fontSize = ed.val;
-          r.surroundContents(sp);
+          sp.appendChild(frag);
+          r.insertNode(sp);
         }
       } catch (e) {}
     });
