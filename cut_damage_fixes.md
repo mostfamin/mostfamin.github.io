@@ -675,3 +675,7 @@
 - flag and edits mirrored in two stable keys (sahih.own.on + sahih.owner.flag, sahih.own.edits + sahih.owner.edits); neither is cleared by the service worker update
 - new way in without the URL hash: tap the app title 5 times, enter the owner code (works inside the installed PWA, where the Safari hash never reaches it)
 - sw.js: sahih-v584 · gate 14/14
+
+## v585 — per-card edit button in owner mode
+- ⚙️ (.ob) appears in a card's action row only when the owner mode is on; tapping it marks that card for editing (dashed outline) and keeps the ⚠️ report button untouched
+- normal mode renders no ⚙️ at all · sw.js: sahih-v585 · gate 14/14

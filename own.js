@@ -53,6 +53,16 @@ var OWN = (function () {
     });
     document.addEventListener('selectionchange', pick);
     document.addEventListener('click', function (e) {
+      var b = e.target.closest('.ob'); if (!b) return;
+      var card = b.closest('article.card'); if (!card) return;
+      document.querySelectorAll('article.card.ownedit').forEach(function (c) { if (c !== card) c.classList.remove('ownedit'); });
+      var on2 = card.classList.toggle('ownedit');
+      var rd = card.querySelector('.rd');
+      var h = document.getElementById('ownHint');
+      if (h) h.textContent = on2 ? 'بتعدّل الحديث ده: حدّد نصًا جواه' : 'وضع التعديل: حدّد نصًا في الحديث';
+      if (on2) card.scrollIntoView({ block: 'center' });
+    }, true);
+    document.addEventListener('click', function (e) {
       if (e.target.closest('#ownBar')) return;
       setTimeout(paint, 30);
     });

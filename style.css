@@ -386,3 +386,5 @@ html.dark .oe.oec-red{color:#ff8a80}
 /* jump-to-source chips */
 .jchips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}
 .jlab{font-size:12px;color:var(--ink4)}
+
+article.card.ownedit{outline:2px dashed #57b8a4;outline-offset:3px;border-radius:14px}
