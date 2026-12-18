@@ -655,3 +655,9 @@
 - edits live in localStorage (sahih.own.edits) keyed by row id + text offsets; data.gz untouched
 - export produces sahih-edits.json {v, app, generated, count, edits}
 - sw.js: sahih-v577, own.js in the shell cache · gate 14/14
+
+## v581 — tashkeel fill from Dorar (1119 rows)
+- rows fixed: 1119 of the 1707-row target (rows with >=12 bare words) · still in review: 588
+- method: word-level alignment against Dorar text; only words with no marks are filled; formulaic words skipped; letters verified identical (0 mismatches)
+- delivered as tashkeel.gz (402 KB) applied to rows at load; data.gz untouched
+- sw.js: sahih-v581 · gate 14/14

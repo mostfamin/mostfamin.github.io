@@ -2012,8 +2012,15 @@ $('listsView').addEventListener('click', (e) => {
 });
 $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newName') { e.preventDefault(); const b = $('listsView').querySelector('[data-act="mk"]'); if (b) b.click(); } });
 
+let TKM = null, tkReady = null;
+async function loadTk() {
+  try { TKM = await gunzipJson(await getFile('tashkeel.gz', isGz)); } catch (e) { TKM = null; }
+  if (TKM) for (const k in TKM) { const i = +k; if (rows[i] && typeof TKM[k] === 'string' && TKM[k].length) rows[i][0] = TKM[k]; }
+  return TKM;
+}
 function init(data) {
   rows = data; nbytes = Math.ceil((TOTAL || rows.length) / 8);
+  if (TKM) for (const k in TKM) { const i = +k; if (rows[i] && typeof TKM[k] === 'string' && TKM[k].length) rows[i][0] = TKM[k]; }
   // v573: بناء تدريجي — init بيتنادى مرتين (جزء أول ثم الكل)، وكان بيعيد تطبيع ٣١٬٧٨٤ صف من الأول كل مرة
   const start = (idx.length && idx.length <= rows.length) ? idx.length : 0;
   if (!start) { idx = new Array(rows.length); sidx = new Array(rows.length); }
@@ -2205,7 +2212,8 @@ $('restoreBtn').addEventListener('click', () => {
   bits = nb; bitsDirty = true; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
-loadParts((part) => init(part), (full) => init(full)).catch(() => loadData().then(init)).catch((er) => {
+tkReady = loadTk();
+loadParts(async (part) => { await tkReady; init(part); }, async (full) => { await tkReady; init(full); }).catch(() => loadData().then(async (d) => { await tkReady; init(d); })).catch((er) => {
   $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button> <button type="button" class="chip" id="resetLoad">تنظيف وإعادة التحميل</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
   const rs = $('resetLoad');
