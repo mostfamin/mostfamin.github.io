@@ -81,29 +81,25 @@ var OWN = (function () {
     return (s >= 0 && e > s) ? [s, e] : null;
   }
   // كل الإزاحات بتتحسب على النص الأصلي للصف (مش على المعروض بعد التعديلات)
+  function arLetters(str) {
+    var out = '', idx = [];
+    for (var k = 0; k < str.length; k++) {
+      var ch = str[k];
+      if (/[\u0621-\u064A]/.test(ch)) { out += ch; idx.push(k); }
+    }
+    return { s: out, idx: idx };
+  }
   function toOriginal(i, s0, e0, selText) {
     var src = rowText(i); if (!src) return null;
-    var T = letters(selText).replace(/\s+/g, ' ').trim();
-    if (!T) return null;
-    var L = letters(src).replace(/\s+/g, ' ');
-    var hits = [], at = L.indexOf(T);
-    while (at >= 0 && hits.length < 20) { hits.push(at); at = L.indexOf(T, at + 1); }
+    var A = arLetters(src), B = arLetters(selText);
+    if (!B.s.length) return null;
+    var hits = [], at = A.s.indexOf(B.s);
+    while (at >= 0 && hits.length < 40) { hits.push(at); at = A.s.indexOf(B.s, at + 1); }
     if (!hits.length) return null;
-    var want = hits[0];
-    if (hits.length > 1) {
-      var ratio = s0 / Math.max(1, (selText || '').length + s0);
-      var best = 1e9;
-      hits.forEach(function (h) { var d = Math.abs(h - s0); if (d < best) { best = d; want = h; } });
-    }
-    var li = 0, start = -1, end = -1, n = T.length;
-    for (var k = 0; k < src.length; k++) {
-      var ch = src[k];
-      if (!/[\u0621-\u064A]/.test(ch)) continue;
-      if (li === want) start = k;
-      if (li === want + n - 1) { end = k + 1; break; }
-      li++;
-    }
-    if (start < 0 || end <= start) return null;
+    var want = hits[0], best = 1e9;
+    hits.forEach(function (h) { var d = Math.abs(h - s0); if (d < best) { best = d; want = h; } });
+    var start = A.idx[want], end = A.idx[want + B.s.length - 1] + 1;
+    if (start === undefined || end <= start) return null;
     return [start, end];
   }
   function pick() {
