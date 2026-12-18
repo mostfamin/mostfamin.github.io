@@ -30,7 +30,7 @@ h1 { font-size: 26px; margin: 8px 0 2px; }
 .par { font-weight: 700; }
 .qw { color: #7a4a1e; }
 .rawi { color: #7a4a1e; }
-.vref { font-weight: 400; font-size: .78em; color: #8a6d3b; white-space: nowrap; }
+.vref { font-weight: 400; font-size: .78em; color: #9a7b16; white-space: nowrap; }
 .sal { font-family: "SalawatGlyph","Noto Naskh Arabic",serif; color: #2e8b57; font-size: 1.25em; }
 .rd { width: 44px; height: 44px; border: 0; background: transparent; cursor: pointer; display: grid; place-items: center; padding: 0; }
 .rd svg path { fill: none; stroke: var(--ink4); stroke-width: 1.8; stroke-linejoin: round; }
@@ -136,7 +136,7 @@ html.dark .aya{color:#f2a189}
 html.dark .pq{color:#8ab4f8}
 html.dark .qw{color:#c9a06a}
 html.dark .rawi{color:#c9a06a}
-html.dark .vref{color:#c9a86a}
+html.dark .vref{color:#e3c069}
 html.dark .sal{color:#5cc491}
 html.dark .back{color:var(--teal)}
 html.dark .card.read{background:rgba(92,196,145,.10)}

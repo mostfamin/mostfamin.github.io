@@ -661,3 +661,7 @@
 - method: word-level alignment against Dorar text; only words with no marks are filled; formulaic words skipped; letters verified identical (0 mismatches)
 - delivered as tashkeel.gz (402 KB) applied to rows at load; data.gz untouched
 - sw.js: sahih-v581 · gate 14/14
+
+## v582 — surah reference colour
+- .vref (e.g. [البقرة: ٢٣٨]): light #9a7b16 gold-brown, dark #e3c069 (lightened for contrast) · chosen by the owner from three options
+- sw.js: sahih-v582 · gate 14/14
