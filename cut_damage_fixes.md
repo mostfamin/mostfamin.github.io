@@ -688,3 +688,8 @@
 - every repaint rebuilds the card from its original HTML before applying the current edits, so undo brings deleted text back
 - each edit now stores the selected text and a short hash of the row's original text; if either does not match at apply time the edit is skipped and the card is marked "تعديل محتاج مراجعة"
 - sw.js: sahih-v590 · gate 14/14
+
+## v592 — owner edits: all offsets on the original text base
+- a selection made after other edits is mapped back to the row's original text (letters-only search, nearest match), so edits never carry display-relative offsets
+- edits without the selected text + row hash are treated as "needs review" instead of being applied by offset alone
+- sw.js: sahih-v592 · gate 14/14

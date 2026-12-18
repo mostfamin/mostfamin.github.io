@@ -80,14 +80,44 @@ var OWN = (function () {
     }
     return (s >= 0 && e > s) ? [s, e] : null;
   }
+  // كل الإزاحات بتتحسب على النص الأصلي للصف (مش على المعروض بعد التعديلات)
+  function toOriginal(i, s0, e0, selText) {
+    var src = rowText(i); if (!src) return null;
+    var T = letters(selText).replace(/\s+/g, ' ').trim();
+    if (!T) return null;
+    var L = letters(src).replace(/\s+/g, ' ');
+    var hits = [], at = L.indexOf(T);
+    while (at >= 0 && hits.length < 20) { hits.push(at); at = L.indexOf(T, at + 1); }
+    if (!hits.length) return null;
+    var want = hits[0];
+    if (hits.length > 1) {
+      var ratio = s0 / Math.max(1, (selText || '').length + s0);
+      var best = 1e9;
+      hits.forEach(function (h) { var d = Math.abs(h - s0); if (d < best) { best = d; want = h; } });
+    }
+    var li = 0, start = -1, end = -1, n = T.length;
+    for (var k = 0; k < src.length; k++) {
+      var ch = src[k];
+      if (!/[\u0621-\u064A]/.test(ch)) continue;
+      if (li === want) start = k;
+      if (li === want + n - 1) { end = k + 1; break; }
+      li++;
+    }
+    if (start < 0 || end <= start) return null;
+    return [start, end];
+  }
   function pick() {
     var s = window.getSelection(); if (!s || !s.rangeCount || s.isCollapsed) return;
     var r = s.getRangeAt(0), card = cardOf(r.commonAncestorContainer); if (!card) return;
     var matn = card.querySelector('.matn'); if (!matn || !matn.contains(r.commonAncestorContainer)) return;
     var rd = card.querySelector('.rd'); if (!rd) return;
     var o = offsets(matn, r); if (!o) return;
-    sel = { row: +rd.dataset.i, s: o[0], e: o[1], card: card, text: s.toString().slice(0, 200) };
+    var i = +rd.dataset.i, txt = s.toString();
+    var og = toOriginal(i, o[0], o[1], txt);
     var h = document.getElementById('ownHint');
+    if (!og) { sel = null; if (h) h.textContent = 'مش قادر أحدد مكان النص ده في الأصل — جرّب تحديد تاني'; return; }
+    var src = rowText(i);
+    sel = { row: i, s: og[0], e: og[1], card: card, text: (src.slice(og[0], og[1]) || txt).slice(0, 200) };
     if (h) h.textContent = 'محدد: «' + sel.text.slice(0, 40) + '»';
   }
   function add(ed) {
@@ -150,11 +180,10 @@ var OWN = (function () {
     var bad = false;
     var list = eds.slice().sort(function (a, b) { return b.s - a.s; });
     list.forEach(function (ed) {
-      if (ed.h && srcH && ed.h !== srcH) { bad = true; return; }
-      if (ed.t && ed.t.length) {
-        var at = matn.textContent.slice(ed.s, ed.s + ed.t.length);
-        if (letters(at) !== letters(ed.t)) { bad = true; return; }
-      }
+      if (!ed.t || !ed.h) { bad = true; return; }
+      if (srcH && ed.h !== srcH) { bad = true; return; }
+      var at = matn.textContent.slice(ed.s, ed.s + ed.t.length);
+      if (letters(at) !== letters(ed.t)) { bad = true; return; }
       var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, sn = null, so = 0, en = null, eo = 0;
       while ((n = w.nextNode())) {
         var len = n.nodeValue.length;
