@@ -120,7 +120,9 @@ var OWN = (function () {
     return h.toString(36);
   }
   function letters(s) { return String(s).replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, ''); }
-  function rowText(i) { try { return (window.rows && rows[i] && rows[i][0]) || ''; } catch (e) { return ''; } }
+  function rowText(i) {
+    try { return (typeof rows !== 'undefined' && rows[i] && rows[i][0]) || ''; } catch (e) { return ''; }
+  }
   function restore(card) {
     if (card.__ownHTML === undefined) return;
     card.innerHTML = card.__ownHTML;
