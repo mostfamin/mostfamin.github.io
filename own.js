@@ -1,20 +1,42 @@
 /* وضع تعديل المالك — لا يظهر إلا بالكود. التعديلات محلية فقط، والنص الأصلي لا يتغيّر. */
 var OWN = (function () {
   var KEY = 'MSTF-1425';
-  var LS = 'sahih.own.on', LE = 'sahih.own.edits';
+  var LS = 'sahih.own.on', LS2 = 'sahih.owner.flag', LE = 'sahih.own.edits', LE2 = 'sahih.owner.edits';
   var on = false, edits = {}, sel = null;
   var COLORS = { blue: '#0d47a1', brown: '#8a6d3b', red: '#b3261e' };
-  function load() { try { edits = JSON.parse(localStorage.getItem(LE) || '{}') || {}; } catch (e) { edits = {}; } }
-  function save() { try { localStorage.setItem(LE, JSON.stringify(edits)); } catch (e) {} }
+  function load() {
+    try { edits = JSON.parse(localStorage.getItem(LE) || localStorage.getItem(LE2) || '{}') || {}; } catch (e) { edits = {}; }
+  }
+  function save() {
+    try { localStorage.setItem(LE, JSON.stringify(edits)); localStorage.setItem(LE2, JSON.stringify(edits)); } catch (e) {}
+  }
+  function flagOn() {
+    try { return localStorage.getItem(LS) === '1' || localStorage.getItem(LS2) === '1'; } catch (e) { return false; }
+  }
+  function setFlag(v) {
+    try { localStorage.setItem(LS, v); localStorage.setItem(LS2, v); } catch (e) {}
+  }
+  function taps() {
+    var n = 0, t = 0;
+    document.addEventListener('click', function (e) {
+      var h = e.target.closest('.title, #aboutT'); if (!h) return;
+      var now = Date.now();
+      n = (now - t < 900) ? n + 1 : 1; t = now;
+      if (n < 5) return;
+      n = 0;
+      var c = prompt('كود المالك:');
+      if (c && c.trim() === KEY) { setFlag('1'); location.reload(); }
+    }, true);
+  }
   function count() { var n = 0; for (var k in edits) n += edits[k].length; return n; }
   function boot() {
-    try { on = localStorage.getItem(LS) === '1'; } catch (e) {}
+    on = flagOn();
     load();
     if (!on && /(?:^|[#&])own=([^&]+)/.test(location.hash)) {
       var m = location.hash.match(/(?:^|[#&])own=([^&]+)/);
-      if (decodeURIComponent(m[1]) === KEY) { on = true; try { localStorage.setItem(LS, '1'); } catch (e) {} }
+      if (decodeURIComponent(m[1]) === KEY) { on = true; setFlag('1'); }
     }
-    if (on) enable();
+    if (on) enable(); else taps();
   }
   function enable() {
     document.documentElement.classList.add('ownon');
@@ -78,7 +100,7 @@ var OWN = (function () {
     }
     else if (o === 'list') listEdits();
     else if (o === 'exp') exportEdits();
-    else if (o === 'off') { try { localStorage.setItem(LS, '0'); } catch (e) {} location.reload(); }
+    else if (o === 'off') { setFlag('0'); location.reload(); }
   }
   function apply(card) {
     if (card.dataset.own === '1') return;

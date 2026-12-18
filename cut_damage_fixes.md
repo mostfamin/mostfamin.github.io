@@ -670,3 +670,8 @@
 - .jb (the ⓘ button) now resolves the row's own book and section (INDEX), opens that page and scrolls to the card instead of the "صحيح الكتب الستة" view
 - merged rows: opens the first book in order (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasai, Ibn Majah) and shows "موجود في:" chips to move to the other books
 - fallback to the narr view only when the row has no index location · sw.js: sahih-v583 · gate 14/14
+
+## v584 — owner mode survives app updates and works from the installed app
+- flag and edits mirrored in two stable keys (sahih.own.on + sahih.owner.flag, sahih.own.edits + sahih.owner.edits); neither is cleared by the service worker update
+- new way in without the URL hash: tap the app title 5 times, enter the owner code (works inside the installed PWA, where the Safari hash never reaches it)
+- sw.js: sahih-v584 · gate 14/14
