@@ -294,7 +294,8 @@ function matnHTML(i, from, to) {
 }
 function renderRow(i, from, to) {
   const full = rows[i][0], b = rows[i][1];
-  const lo = from === undefined ? safeCut(full) : from;
+  let lo = from === undefined ? safeCut(full) : from;
+  if (from === undefined && typeof ISNAD !== 'undefined' && ISNAD[i] > lo) lo = ISNAD[i];
   let hi = to === undefined ? full.length : to;
   let ruling = '';
   if (to === undefined) { const cut = rowCut(i, full); if (cut > lo && cut < hi) { ruling = imamRuling(full.slice(cut, hi)); hi = cut; } }

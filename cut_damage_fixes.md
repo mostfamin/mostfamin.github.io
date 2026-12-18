@@ -643,3 +643,9 @@
 - manifest: webp first + png fallback for both sizes and both purposes · index.html: rel=icon webp + png fallback · apple-touch-icon stays PNG
 - sw.js: CACHE sahih-v574, FILES carries the webp icons
 - gate 14/14 PASS
+
+## v575 — leading isnad remnants removed from display
+- rows cleaned: 531 (display starts at the matn; original text untouched in data.gz) · review rows: 4,338 (residual 3,994 · short 264 · placeholder 80)
+- method: prefix-only removal, so every cleaned row's display is a letter-exact suffix of the original — verified 0 mismatches
+- new file isnad.js (531 entries) · app.js renderRow applies it · sw.js v575, data cache carries isnad.js
+- index.json 32,041 refs · narr.json 31,784 ids · hidden 0 · gate 14/14 PASS

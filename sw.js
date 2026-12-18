@@ -1,8 +1,8 @@
-const CACHE = 'sahih-v574';
+const CACHE = 'sahih-v575';
 // v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
 const DATA = 'sahih-data-v1';
-const FILES = ['./', './index.html', './app.js', './pbounds.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
-const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json'];
+const FILES = ['./', './index.html', './app.js', './pbounds.js', './isnad.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
+const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json', './isnad.js'];
 const isData = (u) => DATA_FILES.some((f) => u.pathname.endsWith(f.slice(1)));
 // files the app cannot start without: a cache missing any of these must never replace a working one
 const CORE = ['./index.html', './app.js', './pbounds.js', './style.css', './dman.json', './d0.gz', './index.json', './hidden.json'];
