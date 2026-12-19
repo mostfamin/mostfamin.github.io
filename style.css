@@ -391,3 +391,4 @@ article.card.ownedit{outline:2px dashed #57b8a4;outline-offset:3px;border-radius
 
 .ownbad{margin:6px 0 0;font-size:12px;font-weight:700;color:#b3261e}
 html.dark .ownbad{color:#ff8a80}
+.oed{display:none !important}

@@ -89,18 +89,32 @@ var OWN = (function () {
     }
     return { s: out, idx: idx };
   }
-  function toOriginal(i, s0, e0, selText) {
+  // خريطة ثابتة بين النص المعروض (البطاقة) والنص الأصلي للصف، مبنية من شجرة الـtext nodes
+  function buildMaps(card, i) {
+    var matn = card.querySelector('.matn'); if (!matn) return null;
     var src = rowText(i); if (!src) return null;
-    var A = arLetters(src), B = arLetters(selText);
-    if (!B.s.length) return null;
-    var hits = [], at = A.s.indexOf(B.s);
-    while (at >= 0 && hits.length < 40) { hits.push(at); at = A.s.indexOf(B.s, at + 1); }
-    if (!hits.length) return null;
-    var want = hits[0], best = 1e9;
-    hits.forEach(function (h) { var d = Math.abs(h - s0); if (d < best) { best = d; want = h; } });
-    var start = A.idx[want], end = A.idx[want + B.s.length - 1] + 1;
-    if (start === undefined || end <= start) return null;
-    return [start, end];
+    var disp = matn.textContent;
+    var A = arLetters(src), D = arLetters(disp);
+    if (!D.s.length) return null;
+    var at = A.s.indexOf(D.s);
+    if (at < 0) return null;
+    var inv = new Array(disp.length), fwd = {}, k;
+    for (k = 0; k < disp.length; k++) inv[k] = -1;
+    for (k = 0; k < D.idx.length; k++) {
+      var d = D.idx[k], o = A.idx[at + k];
+      inv[d] = o; fwd[o] = d;
+    }
+    // غير الحروف (مسافات وعلامات): خد أقرب حرف قبله
+    var last = -1;
+    for (k = 0; k < disp.length; k++) { if (inv[k] >= 0) last = inv[k]; else if (last >= 0) inv[k] = last; }
+    return { inv: inv, fwd: fwd, src: src, disp: disp };
+  }
+  function mapSel(card, i, s0, e0) {
+    var m = card.__ownMaps && card.__ownMaps.i === i ? card.__ownMaps : null;
+    if (!m) { m = buildMaps(card, i); if (!m) return null; m.i = i; card.__ownMaps = m; }
+    var a = m.inv[s0], b = m.inv[e0 - 1];
+    if (a === undefined || b === undefined || a < 0 || b < 0 || b < a) return null;
+    return [a, b + 1];
   }
   function pick() {
     var s = window.getSelection(); if (!s || !s.rangeCount || s.isCollapsed) return;
@@ -108,12 +122,12 @@ var OWN = (function () {
     var matn = card.querySelector('.matn'); if (!matn || !matn.contains(r.commonAncestorContainer)) return;
     var rd = card.querySelector('.rd'); if (!rd) return;
     var o = offsets(matn, r); if (!o) return;
-    var i = +rd.dataset.i, txt = s.toString();
-    var og = toOriginal(i, o[0], o[1], txt);
+    var i = +rd.dataset.i;
+    var og = mapSel(card, i, o[0], o[1]);
     var h = document.getElementById('ownHint');
     if (!og) { sel = null; if (h) h.textContent = 'مش قادر أحدد مكان النص ده في الأصل — جرّب تحديد تاني'; return; }
     var src = rowText(i);
-    sel = { row: i, s: og[0], e: og[1], card: card, text: (src.slice(og[0], og[1]) || txt).slice(0, 200) };
+    sel = { row: i, s: og[0], e: og[1], card: card, text: (src.slice(og[0], og[1]) || s.toString()).slice(0, 200) };
     if (h) h.textContent = 'محدد: «' + sel.text.slice(0, 40) + '»';
   }
   function add(ed) {
@@ -182,16 +196,20 @@ var OWN = (function () {
     if (card.__ownHTML === undefined) card.__ownHTML = card.innerHTML;
     if (!eds.length) { markReview(card, false); return; }
     var matn = card.querySelector('.matn'); if (!matn) return;
-    var src = rowText(i);
-    var srcH = src ? h32(src) : '';
+    var src = rowText(i), srcH = src ? h32(src) : '';
+    var m = card.__ownMaps && card.__ownMaps.i === i ? card.__ownMaps : null;
+    if (!m) { m = buildMaps(card, i); if (m) { m.i = i; card.__ownMaps = m; } }
+    if (!m) { markReview(card, true); return; }
     var bad = false;
     var list = eds.slice().sort(function (a, b) { return b.s - a.s; });
     list.forEach(function (ed) {
       if (!ed.t || !ed.h) { bad = true; return; }
       if (srcH && ed.h !== srcH) { bad = true; return; }
-      var loc = findIn(matn.textContent, ed.t, ed.s);
-      if (!loc) { bad = true; return; }
-      var ds = loc[0], de = loc[1];
+      if (letters(src.slice(ed.s, ed.e)) !== letters(ed.t)) { bad = true; return; }
+      var ds = m.fwd[ed.s], de = m.fwd[ed.e - 1];
+      if (ds === undefined || de === undefined) { bad = true; return; }
+      de = de + 1;
+      if (ed.kind === 'del' && m.disp[de] === ' ') de++;
       var w = document.createTreeWalker(matn, NodeFilter.SHOW_TEXT), n, pos = 0, sn = null, so = 0, en = null, eo = 0;
       while ((n = w.nextNode())) {
         var len = n.nodeValue.length;
@@ -202,25 +220,19 @@ var OWN = (function () {
       if (!sn || !en) { bad = true; return; }
       var r = document.createRange(); r.setStart(sn, so); r.setEnd(en, eo);
       try {
-        if (ed.kind === 'del') {
-          var after = r.endContainer.nodeType === 3 ? r.endContainer.nodeValue.slice(r.endOffset) : '';
-          var before = r.startContainer.nodeType === 3 ? r.startContainer.nodeValue.slice(0, r.startOffset) : '';
-          r.deleteContents();
-          if (/\s$/.test(before) && /^\s/.test(after) && r.startContainer.nodeType === 3) {
-            var v = r.startContainer.nodeValue, k = r.startOffset;
-            if (v.slice(k, k + 1) === ' ') r.startContainer.nodeValue = v.slice(0, k) + v.slice(k + 1);
-          }
-        } else {
-          var frag = r.extractContents();
-          var sp = document.createElement('span'); sp.className = 'oe';
+        var frag = r.extractContents();
+        var sp = document.createElement('span');
+        if (ed.kind === 'del') sp.className = 'oed';
+        else {
+          sp.className = 'oe';
           if (ed.kind === 'color') {
             var preset = { '#0d47a1': 'oec-blue', '#8a6d3b': 'oec-brown', '#b3261e': 'oec-red' }[String(ed.val).toLowerCase()];
             if (preset) sp.classList.add(preset); else sp.style.color = ed.val;
           }
           if (ed.kind === 'size') sp.style.fontSize = ed.val;
-          sp.appendChild(frag);
-          r.insertNode(sp);
         }
+        sp.appendChild(frag);
+        r.insertNode(sp);
       } catch (e) { bad = true; }
     });
     markReview(card, bad);
