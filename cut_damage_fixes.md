@@ -700,3 +700,9 @@
 - app.js: bounds are clipped to the displayed range instead of being dropped, so whole-quoted rows show the blue in the book cards: 845 rows gain blue there (rows with bounds shown in cards without blue: 48 → 22)
 - rows left untouched: 3,779 in pbounds_review2.csv (reasons per row)
 - sw.js: sahih-v596 · gate 14/14
+
+## v597 — dialogue rows batch 1: 24 rows by hand
+- pbounds.js: 3,149 rows → 3,173 rows (3,449 → 3,643 segments); 0 segments starting mid-word
+- 24 rows where the speaker of a bare «قال:» was decided by hand from the context (prophet vs companion vs narrator); questioner lines left unmarked
+- 1,355 dialogue rows still untouched (speaker not certain) — they stay out of pbounds
+- sw.js: sahih-v597 · gate 14/14
