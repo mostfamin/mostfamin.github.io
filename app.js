@@ -277,7 +277,9 @@ function matnHTML(i, from, to) {
   const full = rows[i][0];
   const lo = from === undefined ? 0 : from;
   const hi = to === undefined ? full.length : to;
-  const use = segs.filter(([a, b]) => a >= lo && b <= hi);
+  // v596: حدود كلام النبي ﷺ تتقص على المدى المعروض بدل ما تتشال بالكامل،
+  // عشان صفوف المتن اللي كله في قوس واحد يبان فيها الأزرق زي باقي الأحاديث.
+  const use = segs.map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b - a > 2);
   if (!use.length) return renderRow(i, from, to);
   let out = '', prev = lo;
   const was = PZ_ON;

@@ -693,3 +693,10 @@
 - a selection made after other edits is mapped back to the row's original text (letters-only search, nearest match), so edits never carry display-relative offsets
 - edits without the selected text + row hash are treated as "needs review" instead of being applied by offset alone
 - sw.js: sahih-v592 · gate 14/14
+
+## v596 — prophet-speech bounds: rebased on the diarized text, clipped to the shown range, +220 rows
+- pbounds.js: 2,929 rows → 3,149 rows (220 new rows, 3,395 → 3,449 segments)
+- 621 rows had stale offsets after tashkeel (letters identical, positions shifted) → rebased on the letters-only sequence; 0 rows dropped, 0 segments starting mid-word
+- app.js: bounds are clipped to the displayed range instead of being dropped, so whole-quoted rows show the blue in the book cards: 845 rows gain blue there (rows with bounds shown in cards without blue: 48 → 22)
+- rows left untouched: 3,779 in pbounds_review2.csv (reasons per row)
+- sw.js: sahih-v596 · gate 14/14
