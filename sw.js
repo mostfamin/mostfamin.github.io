@@ -1,4 +1,4 @@
-const CACHE = 'sahih-v599';
+const CACHE = 'sahih-v600';
 // v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
 const DATA = 'sahih-data-v1';
 const FILES = ['./', './index.html', './app.js', './pbounds.js', './isnad.js', './own.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
