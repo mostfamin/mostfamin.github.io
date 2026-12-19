@@ -734,3 +734,7 @@
 ## v604 — dialogue rows batch 8: 24 rows by hand
 - pbounds.js: 3,298 → 3,322 rows; 0 segments starting mid-word
 - sw.js: sahih-v604 · gate 14/14
+
+## v605 — dialogue rows batch 9: 13 rows by hand
+- pbounds.js: 3,322 → 3,335 rows; 0 segments starting mid-word
+- sw.js: sahih-v605 · gate 14/14
