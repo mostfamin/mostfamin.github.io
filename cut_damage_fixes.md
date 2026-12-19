@@ -706,3 +706,7 @@
 - 24 rows where the speaker of a bare «قال:» was decided by hand from the context (prophet vs companion vs narrator); questioner lines left unmarked
 - 1,355 dialogue rows still untouched (speaker not certain) — they stay out of pbounds
 - sw.js: sahih-v597 · gate 14/14
+
+## v598 — dialogue rows batch 2: 14 rows by hand
+- pbounds.js: 3,173 → 3,187 rows (3,643 → 3,662 segments); 0 segments starting mid-word
+- sw.js: sahih-v598 · gate 14/14
