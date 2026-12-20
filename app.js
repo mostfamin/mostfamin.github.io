@@ -1823,31 +1823,14 @@ $('rpSend').addEventListener('click', async () => {
   try {
     const ids = await rpPost(r);
     try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {}
-    $('rpMsg').textContent = 'استلمت الخدمة البلاغ، ونتحقق من تسجيله…';
-    // v573: الظهور عند الخدمة مش دليل على الحفظ — البلاغ بيختفي من المرايا بعد ثوانٍ، فالنص ما يوعدش بحفظ
-    const ok = await rpConfirm(r.nonce);
-    if (ok) {
-      let copiedOk = false;
-      try { await copyText('بلاغ عن مشكلة في حديث\n' + r.msg); copiedOk = true; } catch (e3) {}
-      $('rpMsg').textContent = 'ظهر البلاغ عند الخدمة، لكن لا يمكن التأكد من حفظه عند المشرف.' + (copiedOk ? ' نُسخ نصه — احتفظ به للاحتياط.' : '');
-      setTimeout(() => { $('rpOv').hidden = true; }, 4500);
-    } else {
-      // البلاغ مش بيضيع: بيتحفظ هنا والتطبيق بيعيد المحاولة لوحده لحد ما يتسجل
-      const q = rpQueue(); q.push(Object.assign({}, r, { tries: 0, next: 0 })); rpSave(q.slice(-20));
-      let copied = false;
-      try { await copyText('بلاغ عن مشكلة في حديث\n' + r.msg); copied = true; } catch (e3) {}
-      $('rpMsg').textContent = copied
-        ? 'استلمت الخدمة البلاغ، ولم يتأكد تسجيله بعد. نُسخ نصه — احتفظ به، وسيُعاد إرساله تلقائيًا حتى خمس محاولات.'
-        : 'استلمت الخدمة البلاغ، ولم يتأكد تسجيله بعد. سيُعاد إرساله تلقائيًا حتى خمس محاولات؛ ولو أردت نسخة احتياطية فابعته على واتساب.';
-      $('rpSend').disabled = false;
-      setTimeout(() => { $('rpOv').hidden = true; }, 6000);
-    }
+    $('rpMsg').textContent = 'تم إرسال البلاغ. ولو الإرسال فشل في أي وقت، ابعته تاني.';
+    setTimeout(() => { $('rpOv').hidden = true; }, 3500);
   }
   catch (er) {
     if (navigator.onLine === false) {
       // فعلاً مفيش نت: البلاغ بيتحفظ وبيتبعت لوحده لما النت يرجع
       const q = rpQueue(); q.push(r); rpSave(q.slice(-20));
-      $('rpMsg').textContent = 'لا يوجد اتصال بالإنترنت الآن. تم حفظ البلاغ وسيُرسَل تلقائيًا عند عودة الاتصال.';
+      $('rpMsg').textContent = 'لم يتم إرسال البلاغ — لا يوجد اتصال بالإنترنت. حُفظ وسيُرسَل تلقائيًا عند عودة الاتصال.';
       setTimeout(() => { $('rpOv').hidden = true; }, 2500);
     } else {
       // النت شغال بس خدمة البلاغات رافضة الطلب من المتصفح: منسيبش البلاغ يضيع
@@ -1856,8 +1839,8 @@ $('rpSend').addEventListener('click', async () => {
       try { if (navigator.share) { await navigator.share({ title: 'بلاغ حديث ' + i, text: txt }); shared = true; } } catch (e2) {}
       if (!shared) { try { await copyText(txt); } catch (e3) {} }
       $('rpMsg').textContent = shared
-        ? 'الإرسال التلقائي متوقف مؤقتًا. فتحنا نافذة المشاركة — اختار واتساب أو إيميل وابعت البلاغ.'
-        : 'الإرسال التلقائي متوقف مؤقتًا. نسخنا نص البلاغ — ابعته لنا على واتساب أو إيميل.';
+        ? 'لم يتم إرسال البلاغ. فتحنا نافذة المشاركة — اختار واتساب أو إيميل وابعته.'
+        : 'لم يتم إرسال البلاغ. نُسخ نصه — ابعته على واتساب أو إيميل.';
       $('rpSend').disabled = false;
     }
   }

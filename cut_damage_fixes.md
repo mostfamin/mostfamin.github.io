@@ -965,3 +965,7 @@
 ## v664 — isnad residue: narrator-rule pass
 - isnad.js: +18 rows start at the matn (21 candidates, 3 already cut by the app's own rule)
 - full regression: matnHTML hash for all 31,784 rows compared before/after — only those 18 changed, 0 still isnad-led; gate 14/14
+
+## v665 — row 9261 text + plain report wording
+- data.gz 9261: matn wrapped as the Prophet's words («…») so it renders blue bold like the rest; d0..d7 rebuilt; gate 14/14
+- app.js report form: success says the report was sent; only a total relay failure says it was not sent and the text was copied
