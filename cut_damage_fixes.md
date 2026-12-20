@@ -878,3 +878,7 @@
 ## v640 — dialogue rows batch 44: 7 rows recovered from the question/answer bucket
 - pbounds.js: 3,562 → 3,569 rows; 0 segments starting mid-word
 - sw.js: sahih-v640 · gate 14/14
+
+## v641 — dialogue rows batch 45: 3 rows from the final hand review
+- pbounds.js: 3,569 → 3,572 rows; 0 segments starting mid-word
+- sw.js: sahih-v641 · gate 14/14
