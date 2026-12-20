@@ -897,3 +897,6 @@
 
 ## v646 — dialogue batches 54-55: 22 rows
 - gate 14/14
+
+## v647 — dialogue batches 56-57: 35 rows
+- gate 14/14
