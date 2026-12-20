@@ -988,3 +988,7 @@
 - 18576: isnad/commentary tail cut
 - 18578: imam commentary tail cut
 - no pbounds entries on these rows; d0..d7 rebuilt; gate 14/14
+
+## v670 — seven Tirmidhi rows restored from the edition
+- restored matn (no isnad, no imam grading; Prophet's words in «») for 18648/538, 19287/1294, 20042/2182, 20482/2728, 20483/2729, 31498/3885, 31502/3890
+- removed from hidden.json (7 left hidden: 19010, 19719, 19794, 19830, 19927, 31499); d0..d7 rebuilt; gate 14/14
