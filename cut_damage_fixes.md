@@ -945,3 +945,7 @@
 - 45 refs in 42 rows corrected (surah/ayah) where the quoted text had no relation to the cited verse and exactly one verbatim mushaf match existed
 - data.gz + tashkeel.gz (10 rows in display text); d0..d7 rebuilt; pbounds rebased for those rows; gate 14/14, 0 mid-word
 - 122 refs left for the user (50 related wording variants, 60 short quotes, 12 ambiguous)
+
+## v660 — restore the ⚠️ report button on cards
+- app.js: RB_SHOW true (button was hidden on 18 Dec until editing finished)
+- report form (#report, ntfy queue) unchanged; gate 14/14
