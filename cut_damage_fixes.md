@@ -981,3 +981,10 @@
 ## v668 — 13 commentary-tail rows hidden from display
 - hidden.json: 13 Tirmidhi rows whose whole text is a matn tail + imam grading (no matn of their own) — out of display, data intact, reversible
 - they appear in no narration group and are filtered from search; total shown becomes 31,771; gate 14/14
+
+## v669 — four user reports applied (Tirmidhi, Witr chapter)
+- 18574: imam commentary cut, matn quoted («…»)
+- 18575: Prophet's ﷺ words quoted; imam tail cut
+- 18576: isnad/commentary tail cut
+- 18578: imam commentary tail cut
+- no pbounds entries on these rows; d0..d7 rebuilt; gate 14/14
