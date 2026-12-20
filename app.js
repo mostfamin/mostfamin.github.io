@@ -1167,7 +1167,7 @@ function narrCard(c, n, gi) {
     const iE = whole ? introEnd(rows[rep][0], q[0], q[1]) : q[0];
     body += '<p class="matn">' + num + (whole && iE > q[0] ? matnHTML(rep, q[0], iE) : '') + (whole ? '<span class="pq">' : '') + matnHTML(rep, iE, q[1]) + (whole ? '</span>' : '') + ' <span class="takh">' + esc(wbooks(w)) + '</span></p>';
   });
-  return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + owBtn(c.r) + lbBtn(c.r) +
+  return '<div class="card nrw' + (on ? ' read' : '') + '">' + body + '<div class="foot2"><div class="acts">' + lbBtn(c.r) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + c.r + '"' + (c.all.length > 1 ? ' data-x="' + c.all.join(',') + '"' : '') + ' aria-pressed="' + on + '" aria-label="\u0639\u0644\u0651\u0645 \u0627\u0644\u062D\u062F\u064A\u062B \u0643\u0645\u0642\u0631\u0648\u0621">' + SVG2 + '</button>' +
     '</div></div></div>';
 }
@@ -1468,7 +1468,7 @@ const GRIP = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"
 function cardHTML(i, num, extra, loc, mv, gi) {
   const g = gOf[i] >= 0 ? GRP[gOf[i]] : null, rep = g ? g.rep : i, on = gRead(i);
   return '<article class="card' + (on ? ' read' : '') + (gi !== undefined && gi === LSEL ? ' sel' : '') + '"' + (gi !== undefined ? ' data-gi="' + gi + '"' : '') + '>' + '<p class="matn">' + '<span class="num">' + num + '. </span>' + (ALT.has(rep) ? '<span class="altb">إسناد آخر</span>' : '') + matnHTML(rep) + (loc ? '<button type="button" class="jb" data-jump="' + rep + '" aria-label="افتح الحديث في الفهرس" title="موضع الحديث في الفهرس">' + LOCI + '</button>' : '') +
-    '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + owBtn(rep) + lbBtn(rep) +
+    '</p>' + '<div class="foot2"><p class="book">' + esc(g ? g.books : rows[i][1]) + '</p><div class="acts">' + (extra || '') + lbBtn(rep) +
     '<button type="button" class="rd' + (on ? ' on' : '') + '" data-i="' + rep + '" aria-pressed="' + on + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></div></article>';
 }
 function remapAll() {
@@ -1728,10 +1728,6 @@ $('nOv').addEventListener('click', (e) => {
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv').hidden) closeNote(); });
 
-function owBtn(i) {
-  if (typeof OWN === 'undefined' || !OWN.on || !OWN.on()) return '';
-  return '<button type="button" class="ob" data-i="' + i + '" aria-label="تعديل الحديث" title="تعديل"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/></svg></button>';
-}
 // مؤقت (بطلب من مصطفى، ١٨ ديسمبر): زرار ⚠️ مخفي من شريط البطاقات لحد ما يخلص التعديلات.
 // الفورم شغال على #report — رجّع الزرار بتغيير RB_SHOW لـ true بس.
 const RB_SHOW = true;

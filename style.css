@@ -368,28 +368,8 @@ html.dark .pz .aya{color:#f2a189}
 .altb{display:inline-block;font-size:.72em;color:#8a6d3b;border:1px solid #d9c9a3;border-radius:6px;padding:0 4px;margin-inline-end:4px;vertical-align:middle}
 html.dark .altb{color:#e2c08a;border-color:#6d5a34}
 
-/* owner edit mode */
-#ownBar{position:fixed;inset-inline:0;bottom:0;z-index:9999;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 8px;background:#1b5e3b;color:#fff;font:600 12px/1.5 Tajawal,system-ui,sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.25)}
-#ownBar button{border:1px solid #ffffff55;background:#ffffff14;color:#fff;border-radius:8px;padding:6px 8px;font:inherit}
-#ownBar button:active{background:#ffffff33}
-#ownHint{flex:1 1 100%;font-size:11px;opacity:.9;margin-bottom:2px}
-html.ownon body{padding-bottom:84px}
-
-/* owner edit colours, theme aware */
-.oe.oec-blue{color:#0d47a1}
-.oe.oec-brown{color:#8a6d3b}
-.oe.oec-red{color:#b3261e}
-html.dark .oe.oec-blue{color:#8ab4f8}
-html.dark .oe.oec-brown{color:#d7b98a}
-html.dark .oe.oec-red{color:#ff8a80}
-
 /* jump-to-source chips */
 .jchips{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px}
 .jlab{font-size:12px;color:var(--ink4)}
 
-article.card.ownedit{outline:2px dashed #57b8a4;outline-offset:3px;border-radius:14px}
-
-.ownbad{margin:6px 0 0;font-size:12px;font-weight:700;color:#b3261e}
-html.dark .ownbad{color:#ff8a80}
-.oed{display:none !important}
 

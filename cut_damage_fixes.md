@@ -953,3 +953,7 @@
 ## v661 — isnad residue hidden from card display (data untouched)
 - isnad.js: +26 rows start at the matn instead of the isnad remnant; 5 candidates rejected (cut inside an aside or still isnad-led)
 - full regression: matnHTML hash for all 31,784 rows compared before/after — only the 26 target rows changed; gate 14/14
+
+## v662 — owner edit mode removed
+- deleted own.js; removed its script tag, CSS (#ownBar, .own*, .oe/.oed), the per-card pencil button (owBtn) and its two call sites; dropped own.js from the SW precache
+- report button (⚠️) kept; data untouched; matnHTML hash identical for all 31,784 rows; gate 14/14
