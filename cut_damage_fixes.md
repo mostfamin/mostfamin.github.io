@@ -940,3 +940,8 @@
 - data.gz: 7 rows closed (one at the end of the phrase; 9771 has two)
 - 6 of the 7 already balanced in tashkeel.gz (display text), so display changes only for 9771
 - d0..d7 rebuilt; pbounds unchanged (letters untouched); gate 14/14
+
+## v659 — content fixes: Qur'an verse references
+- 45 refs in 42 rows corrected (surah/ayah) where the quoted text had no relation to the cited verse and exactly one verbatim mushaf match existed
+- data.gz + tashkeel.gz (10 rows in display text); d0..d7 rebuilt; pbounds rebased for those rows; gate 14/14, 0 mid-word
+- 122 refs left for the user (50 related wording variants, 60 short quotes, 12 ambiguous)
