@@ -774,3 +774,7 @@
 ## v614 — dialogue rows batch 18 (long bucket 3): 5 rows by hand
 - pbounds.js: 3,414 → 3,419 rows; 0 segments starting mid-word
 - sw.js: sahih-v614 · gate 14/14
+
+## v615 — dialogue rows batch 19 (long bucket 4): 4 rows by hand
+- pbounds.js: 3,419 → 3,423 rows; 0 segments starting mid-word
+- sw.js: sahih-v615 · gate 14/14
