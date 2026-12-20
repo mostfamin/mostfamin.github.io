@@ -882,3 +882,6 @@
 ## v641 — dialogue rows batch 45: 3 rows from the final hand review
 - pbounds.js: 3,569 → 3,572 rows; 0 segments starting mid-word
 - sw.js: sahih-v641 · gate 14/14
+
+## v642 — dialogue batch 46: 11 rows
+- gate 14/14
