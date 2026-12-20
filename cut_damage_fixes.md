@@ -935,3 +935,8 @@
 - data.gz/tashkeel.gz: 75 rows trailing "(ح" removed; 27 rows bracket fixes
 - d0..d7 rebuilt; pbounds offsets rebased for edited rows; 1 row (9771) left for the user
 - gate 14/14, 0 mid-word
+
+## v658 — content fixes: unbalanced parentheses
+- data.gz: 7 rows closed (one at the end of the phrase; 9771 has two)
+- 6 of the 7 already balanced in tashkeel.gz (display text), so display changes only for 9771
+- d0..d7 rebuilt; pbounds unchanged (letters untouched); gate 14/14
