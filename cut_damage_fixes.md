@@ -912,3 +912,6 @@
 
 ## v651 — dialogue batches 63-64: 34 rows
 - gate 14/14
+
+## v652 — dialogue batches 65-66: 5 rows
+- gate 14/14, 0 mid-word
