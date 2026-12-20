@@ -662,6 +662,7 @@ function renderBrowse() {
   v.innerHTML = h; decorNotes(v);
 }
 function setMode(m) {
+  NAVMODE = m;
   $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l';
   $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
   const tabs = { tabS: !(m === 'b' || m === 't' || m === 'l'), tabB: m === 'b', tabT: m === 't', tabL: m === 'l' };
@@ -670,6 +671,53 @@ function setMode(m) {
   if (m === 't') renderProgress();
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
 }
+
+// ---------- سجل تنقّل داخلي: pushState/popstate + زرار رجوع ----------
+let NAVMODE = 's', navLast = '', NAV_LOCK = false;
+function navSnap() {
+  return { m: NAVMODE, bk: bk, sc: sc, pg: pg, nch: nch, npg: npg,
+    q: ($('q') ? $('q').value : ''), spg: spg, lv: lv, lpg: lpg,
+    y: Math.round(window.scrollY || 0) };
+}
+const navKey = (s) => [s.m, s.bk, s.sc, s.pg, s.nch, s.npg, s.q, s.spg, s.lv, s.lpg].join('|');
+function navDepth() { return (history.state && typeof history.state.d === 'number') ? history.state.d : 0; }
+function navBtn() {
+  const b = $('navBack'); if (!b) return;
+  const on = navDepth() > 0;
+  b.hidden = !on; b.disabled = !on;
+}
+function navReplace(s) {
+  if (!history.replaceState) return;
+  s = s || navSnap(); navLast = navKey(s);
+  try { history.replaceState({ nav: s, d: navDepth() }, '', location.href); } catch (e) {}
+  navBtn();
+}
+function navPush(s) {
+  if (!history.pushState) return;
+  s = s || navSnap(); navLast = navKey(s);
+  try { history.pushState({ nav: s, d: navDepth() + 1 }, '', location.href); } catch (e) {}
+  navBtn();
+}
+function navLeave() { navReplace(Object.assign(navSnap(), { y: Math.round(window.scrollY || 0) })); }
+function navCommit() { if (NAV_LOCK) return; const s = navSnap(); if (navKey(s) !== navLast) navPush(s); else navBtn(); }
+function navApply(s) {
+  if (!s) { navBtn(); return; }
+  NAV_LOCK = true;
+  try {
+    NAVMODE = s.m || 's';
+    bk = (s.bk === undefined ? -1 : s.bk); sc = (s.sc === undefined ? -1 : s.sc); pg = s.pg || 0;
+    nch = (s.nch === undefined ? -1 : s.nch); npg = s.npg || 0; spg = s.spg || 0;
+    const q = $('q'); if (q && typeof s.q === 'string' && q.value !== s.q) q.value = s.q;
+    lv = s.lv || ''; lpg = s.lpg || 0;
+    setMode(NAVMODE);
+    if (NAVMODE === 's') { search(); spg = s.spg || 0; renderResults(); }
+    if (NAVMODE === 'l') { lv = s.lv || ''; lpg = s.lpg || 0; renderLists(); }
+    navLast = navKey(navSnap());
+    setTimeout(() => window.scrollTo(0, s.y || 0), 40);
+  } finally { NAV_LOCK = false; }
+  navBtn();
+}
+window.addEventListener('popstate', (e) => navApply(e.state && e.state.nav));
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
 let NARR = null, NG = [], npg = 0, nch = -1, NCH = [], NSEL = -1;
 let ROWGI = new Map();
@@ -2685,3 +2733,25 @@ function printPart(p, idxOk) {
     setTimeout(() => { prHide(); }, 1500);
   }, 80);
 }
+
+// ---------- ربط زرار الرجوع والسجل الداخلي ----------
+(function () {
+  const soon = (ms) => setTimeout(navCommit, ms || 0);
+  navReplace();
+  const back = $('navBack');
+  if (back) back.addEventListener('click', () => { if (navDepth() > 0) history.back(); });
+  ['tabS', 'tabB', 'tabT', 'tabL'].forEach((id) => { const el = $(id); if (el) el.addEventListener('click', () => soon(20)); });
+  ['browseView', 'listsView', 'spager', 'chips'].forEach((id) => { const el = $(id); if (el) el.addEventListener('click', () => { soon(30); }); });
+  document.addEventListener('click', (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#browseView') || t.closest('#listsView')) navLeave();
+  }, true);
+  const srt = $('sort'); if (srt) srt.addEventListener('change', () => soon(30));
+  const ex = $('exact'); if (ex) ex.addEventListener('change', () => soon(30));
+  const qi = $('q'); if (qi) qi.addEventListener('keydown', (e) => { if (e.key === 'Enter') soon(250); });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest || !e.target.closest('.jb')) return;
+    navLeave(); soon(250); soon(900);
+  }, true);
+})();

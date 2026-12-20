@@ -922,3 +922,7 @@
 ## v654 — dialogue batches 48-49 backfill: 39 rows
 - pbounds.js: 3,869 → 3,908 rows / 4,878 segments; 0 mid-word
 - gate 14/14
+
+## v655 — internal navigation history (pushState/popstate) + back button
+- app.js: navSnap/navPush/popstate restore, #navBack fixed bottom-right, hidden at root
+- URL/hash unchanged; #own and #report unaffected; gate 14/14
