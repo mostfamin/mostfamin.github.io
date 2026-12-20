@@ -961,3 +961,7 @@
 ## v663 — report relay: verified hosts only
 - RP_HOSTS: ntfy.adminforge.de then ntfy.envs.net (both verified publish+read from the app origin in a real browser); ntfy.mzte.de dropped (502)
 - rpPost stops at the first accepted host; queue/confirm logic unchanged; gate 14/14
+
+## v664 — isnad residue: narrator-rule pass
+- isnad.js: +18 rows start at the matn (21 candidates, 3 already cut by the app's own rule)
+- full regression: matnHTML hash for all 31,784 rows compared before/after — only those 18 changed, 0 still isnad-led; gate 14/14
