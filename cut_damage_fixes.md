@@ -918,3 +918,7 @@
 
 ## v653 — dialogue batch 67: 6 rows
 - gate 14/14, 0 mid-word
+
+## v654 — dialogue batches 48-49 backfill: 39 rows
+- pbounds.js: 3,869 → 3,908 rows / 4,878 segments; 0 mid-word
+- gate 14/14
