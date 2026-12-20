@@ -972,3 +972,8 @@
 
 ## v666 — report form: plain success text
 - success message is exactly «تم الإرسال»; no caution line; failure wording unchanged
+
+## v667 — imam commentary cut from the displayed matn (data untouched)
+- isnad.js: new ISNADEND table, 183 rows (clean boundary only); app.js renderRow applies it as an end offset
+- regression: matnHTML hash for all 31,784 rows before/after — 144 rows changed, all inside the table, 0 collateral; 0 of them still show commentary markers; gate 14/14
+- 535 fused rows left (483 boundary not clean, 37 quote after marker, 14 short matn, 1 no marker) for the list

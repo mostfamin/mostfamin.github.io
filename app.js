@@ -299,6 +299,7 @@ function renderRow(i, from, to) {
   let lo = from === undefined ? safeCut(full) : from;
   if (from === undefined && typeof ISNAD !== 'undefined' && ISNAD[i] > lo) lo = ISNAD[i];
   let hi = to === undefined ? full.length : to;
+  if (to === undefined && typeof ISNADEND !== 'undefined' && ISNADEND[i] && ISNADEND[i] < hi) hi = ISNADEND[i];
   let ruling = '';
   if (to === undefined) { const cut = rowCut(i, full); if (cut > lo && cut < hi) { ruling = imamRuling(full.slice(cut, hi)); hi = cut; } }
   const raw = (lo > 0 || hi < full.length) ? full.slice(lo, hi) : full;
