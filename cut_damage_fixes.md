@@ -949,3 +949,7 @@
 ## v660 — restore the ⚠️ report button on cards
 - app.js: RB_SHOW true (button was hidden on 18 Dec until editing finished)
 - report form (#report, ntfy queue) unchanged; gate 14/14
+
+## v661 — isnad residue hidden from card display (data untouched)
+- isnad.js: +26 rows start at the matn instead of the isnad remnant; 5 candidates rejected (cut inside an aside or still isnad-led)
+- full regression: matnHTML hash for all 31,784 rows compared before/after — only the 26 target rows changed; gate 14/14
