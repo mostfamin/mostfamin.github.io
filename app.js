@@ -1823,7 +1823,7 @@ $('rpSend').addEventListener('click', async () => {
   try {
     const ids = await rpPost(r);
     try { localStorage.setItem(RTS, String(Date.now())); } catch (e) {}
-    $('rpMsg').textContent = 'تم إرسال البلاغ. ولو الإرسال فشل في أي وقت، ابعته تاني.';
+    $('rpMsg').textContent = 'تم الإرسال';
     setTimeout(() => { $('rpOv').hidden = true; }, 3500);
   }
   catch (er) {

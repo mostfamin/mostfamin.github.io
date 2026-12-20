@@ -969,3 +969,6 @@
 ## v665 — row 9261 text + plain report wording
 - data.gz 9261: matn wrapped as the Prophet's words («…») so it renders blue bold like the rest; d0..d7 rebuilt; gate 14/14
 - app.js report form: success says the report was sent; only a total relay failure says it was not sent and the text was copied
+
+## v666 — report form: plain success text
+- success message is exactly «تم الإرسال»; no caution line; failure wording unchanged
