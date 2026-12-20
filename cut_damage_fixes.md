@@ -996,3 +996,7 @@
 ## v671 — row 19010 restored (Tirmidhi 971)
 - text restored from the edition as a repeat-reference line (the edition hadith has no independent matn); removed from hidden.json
 - 5 rows remain hidden (19719, 19794, 19830, 19927, 31499); gate 14/14
+
+## v672 — row 31499 restored (Tirmidhi 3886)
+- matn restored from the edition (no isnad, no grading, Prophet's words in «»); removed from hidden.json
+- 4 rows remain hidden (19719, 19794, 19830, 19927); gate 14/14
