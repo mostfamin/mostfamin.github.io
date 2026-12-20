@@ -681,27 +681,20 @@ function navSnap() {
 }
 const navKey = (s) => [s.m, s.bk, s.sc, s.pg, s.nch, s.npg, s.q, s.spg, s.lv, s.lpg].join('|');
 function navDepth() { return (history.state && typeof history.state.d === 'number') ? history.state.d : 0; }
-function navBtn() {
-  const b = $('navBack'); if (!b) return;
-  const on = navDepth() > 0;
-  b.hidden = !on; b.disabled = !on;
-}
 function navReplace(s) {
   if (!history.replaceState) return;
   s = s || navSnap(); navLast = navKey(s);
   try { history.replaceState({ nav: s, d: navDepth() }, '', location.href); } catch (e) {}
-  navBtn();
 }
 function navPush(s) {
   if (!history.pushState) return;
   s = s || navSnap(); navLast = navKey(s);
   try { history.pushState({ nav: s, d: navDepth() + 1 }, '', location.href); } catch (e) {}
-  navBtn();
 }
 function navLeave() { navReplace(Object.assign(navSnap(), { y: Math.round(window.scrollY || 0) })); }
-function navCommit() { if (NAV_LOCK) return; const s = navSnap(); if (navKey(s) !== navLast) navPush(s); else navBtn(); }
+function navCommit() { if (NAV_LOCK) return; const s = navSnap(); if (navKey(s) !== navLast) navPush(s); }
 function navApply(s) {
-  if (!s) { navBtn(); return; }
+  if (!s) return;
   NAV_LOCK = true;
   try {
     NAVMODE = s.m || 's';
@@ -715,7 +708,6 @@ function navApply(s) {
     navLast = navKey(navSnap());
     setTimeout(() => window.scrollTo(0, s.y || 0), 40);
   } finally { NAV_LOCK = false; }
-  navBtn();
 }
 window.addEventListener('popstate', (e) => navApply(e.state && e.state.nav));
 // ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
@@ -2738,8 +2730,6 @@ function printPart(p, idxOk) {
 (function () {
   const soon = (ms) => setTimeout(navCommit, ms || 0);
   navReplace();
-  const back = $('navBack');
-  if (back) back.addEventListener('click', () => { if (navDepth() > 0) history.back(); });
   ['tabS', 'tabB', 'tabT', 'tabL'].forEach((id) => { const el = $(id); if (el) el.addEventListener('click', () => soon(20)); });
   ['browseView', 'listsView', 'spager', 'chips'].forEach((id) => { const el = $(id); if (el) el.addEventListener('click', () => { soon(30); }); });
   document.addEventListener('click', (e) => {

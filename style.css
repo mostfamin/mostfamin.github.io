@@ -393,8 +393,3 @@ article.card.ownedit{outline:2px dashed #57b8a4;outline-offset:3px;border-radius
 html.dark .ownbad{color:#ff8a80}
 .oed{display:none !important}
 
-/* زرار الرجوع الداخلي (ثابت أعلى اليمين) */
-.navback{position:fixed;bottom:80px;right:14px;z-index:70;width:44px;height:44px;border-radius:50%;border:0;background:rgba(27,94,59,.82);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);-webkit-tap-highlight-color:transparent;backdrop-filter:blur(2px)}
-.navback[hidden]{display:none}
-.navback:disabled{opacity:.35;cursor:default}
-.navback:active{background:rgba(27,94,59,1)}

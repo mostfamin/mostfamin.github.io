@@ -926,3 +926,7 @@
 ## v655 — internal navigation history (pushState/popstate) + back button
 - app.js: navSnap/navPush/popstate restore, #navBack fixed bottom-right, hidden at root
 - URL/hash unchanged; #own and #report unaffected; gate 14/14
+
+## v656 — remove the on-screen back button, keep pushState/popstate navigation
+- index.html/style.css/app.js: #navBack and .navback removed; history logic untouched
+- gate 14/14
