@@ -977,3 +977,7 @@
 - isnad.js: new ISNADEND table, 183 rows (clean boundary only); app.js renderRow applies it as an end offset
 - regression: matnHTML hash for all 31,784 rows before/after — 144 rows changed, all inside the table, 0 collateral; 0 of them still show commentary markers; gate 14/14
 - 535 fused rows left (483 boundary not clean, 37 quote after marker, 14 short matn, 1 no marker) for the list
+
+## v668 — 13 commentary-tail rows hidden from display
+- hidden.json: 13 Tirmidhi rows whose whole text is a matn tail + imam grading (no matn of their own) — out of display, data intact, reversible
+- they appear in no narration group and are filtered from search; total shown becomes 31,771; gate 14/14
