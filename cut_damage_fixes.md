@@ -930,3 +930,8 @@
 ## v656 — remove the on-screen back button, keep pushState/popstate navigation
 - index.html/style.css/app.js: #navBack and .navback removed; history logic untouched
 - gate 14/14
+
+## v657 — content fixes: dangling tahwil markers and unbalanced brackets
+- data.gz/tashkeel.gz: 75 rows trailing "(ح" removed; 27 rows bracket fixes
+- d0..d7 rebuilt; pbounds offsets rebased for edited rows; 1 row (9771) left for the user
+- gate 14/14, 0 mid-word
