@@ -1736,7 +1736,7 @@ function rbBtn(i) {
   return '<button type="button" class="rb" data-i="' + i + '" aria-label="الإبلاغ عن مشكلة في الحديث" title="إبلاغ عن مشكلة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5L22 20.5H2z"/><path d="M12 10v5"/><path d="M12 17.8v.2"/></svg></button>';
 }
 // ---- report a problem: in-app form -> public ntfy topic (read by the maintainer); queued while offline ----
-const RP_HOSTS = ['https://ntfy.envs.net/', 'https://ntfy.adminforge.de/', 'https://ntfy.mzte.de/'];
+const RP_HOSTS = ['https://ntfy.adminforge.de/', 'https://ntfy.envs.net/'];
 const RP_TOPIC = 'sahih-reports-ZeZe4rA2mFiijGBVUJ8xOfW2';
 const RQKEY = 'sahih.reports.q';
 const RTS = 'sahih.reports.ts';
@@ -1751,7 +1751,7 @@ async function rpPost(r) {
     try {
       const res = await fetch(host, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body });
       const j = await res.json().catch(() => ({}));
-      if (res.ok && j.id) out.push({ host: host, id: j.id });
+      if (res.ok && j.id) { out.push({ host: host, id: j.id }); break; }
     } catch (e) {}
   }
   if (!out.length) throw new Error('no report endpoint accepted the report');

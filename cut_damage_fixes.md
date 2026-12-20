@@ -957,3 +957,7 @@
 ## v662 — owner edit mode removed
 - deleted own.js; removed its script tag, CSS (#ownBar, .own*, .oe/.oed), the per-card pencil button (owBtn) and its two call sites; dropped own.js from the SW precache
 - report button (⚠️) kept; data untouched; matnHTML hash identical for all 31,784 rows; gate 14/14
+
+## v663 — report relay: verified hosts only
+- RP_HOSTS: ntfy.adminforge.de then ntfy.envs.net (both verified publish+read from the app origin in a real browser); ntfy.mzte.de dropped (502)
+- rpPost stops at the first accepted host; queue/confirm logic unchanged; gate 14/14
