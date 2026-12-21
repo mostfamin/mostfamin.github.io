@@ -1027,3 +1027,7 @@
 - 338 rows settled one by one against the Tirmidhi edition (matn end read from the edition page, not a rule); ISNADEND entries added — display only, reversible
 - render fix: rows that have prophetic-word bounds skipped ISNADEND entirely; matnHTML now clamps the end too, so 10 older entries from v667 also take effect
 - matnHTML hash for all 31,784 rows: 345 changed, every one inside the intended set (335 of the new 338 + 10 older), 0 collateral; gate 14/14
+
+## v679 — second batch of fused commentary rows (15)
+- 15 more rows settled against the edition and cut from the display (ISNADEND); same method, pages re-read after the number check
+- gate 14/14
