@@ -1000,3 +1000,8 @@
 ## v672 — row 31499 restored (Tirmidhi 3886)
 - matn restored from the edition (no isnad, no grading, Prophet's words in «»); removed from hidden.json
 - 4 rows remain hidden (19719, 19794, 19830, 19927); gate 14/14
+
+## v673 — last four Tirmidhi rows restored from the edition
+- 19719/1789, 19794/1879, 19830/1923, 19927/2038: matn restored from the edition (no isnad, no imam grading; Prophet's words in «»)
+- 1879: the closing line is the narrator's question and answer, not his words — left unquoted
+- hidden.json now empty (0 hidden); d0..d7 rebuilt; gate 14/14
