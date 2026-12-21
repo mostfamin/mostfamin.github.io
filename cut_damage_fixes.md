@@ -1050,3 +1050,7 @@
 - 6 more rows start at the matn, checked against the edition page title: 18640, 18996, 19736, 19870, 27867, 28072
 - ISNAD offsets re-checked against the display text (tashkeel applied): 3821 and 1854 corrected, 31646 removed (out of range)
 - matnHTML hash: 99 rows changed, all of them rows already in the ISNAD table; gate 14/14
+
+## v683 — four more rows start at the matn
+- 17356 (أبو داود 2287), 22113 (النسائي 1716), 27201 (أبو داود 4032), 31288 (النسائي 5686): leading isnad only dropped from the display (ISNAD), matn start read from the edition page title; data untouched
+- gate 14/14
