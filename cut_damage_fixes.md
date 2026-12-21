@@ -1102,3 +1102,10 @@
 - displayed rows 31,729, cards 30,385; hidden total 55
 - rows changed in matnHTML: 2, both intended
 - gate 14/14
+
+## v693 — restore row 31640 (hidden wrongly)
+- 31640 holds Abu Dawud 5210's complete matn behind an opening fragment and a repeated isnad; verified against the edition corpus (Abu Dawud 5210)
+- removed from hidden.json (54 remain), display now starts at the matn (ISNAD), opening fragment and chain trimmed
+- rows changed in matnHTML: 1 (31640), intended
+- displayed rows 31,730, cards 30,386
+- gate 14/14
