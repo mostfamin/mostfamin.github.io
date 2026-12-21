@@ -276,7 +276,9 @@ function matnHTML(i, from, to) {
   if (!segs) return renderRow(i, from, to);
   const full = rows[i][0];
   const lo = from === undefined ? 0 : from;
-  const hi = to === undefined ? full.length : to;
+  // v678: الصفوف اللي ليها حدود كلام النبي ﷺ كانت بتتخطى ISNADEND، فتعليق الإمام كان بيفضل ظاهر
+  let hi = to === undefined ? full.length : to;
+  if (to === undefined && typeof ISNADEND !== 'undefined' && ISNADEND[i] && ISNADEND[i] < hi) hi = ISNADEND[i];
   // v596: حدود كلام النبي ﷺ تتقص على المدى المعروض بدل ما تتشال بالكامل،
   // عشان صفوف المتن اللي كله في قوس واحد يبان فيها الأزرق زي باقي الأحاديث.
   const use = segs.map(([a, b]) => [Math.max(a, lo), Math.min(b, hi)]).filter(([a, b]) => b - a > 2);

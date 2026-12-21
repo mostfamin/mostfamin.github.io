@@ -1022,3 +1022,8 @@
 
 ## v677 — first paint takes priority over the first normalisation chunk
 - the first chunk now runs after a frame boundary (requestAnimationFrame → task) instead of immediately; gate 14/14
+
+## v678 — first batch of fused imam-commentary rows cut from the display
+- 338 rows settled one by one against the Tirmidhi edition (matn end read from the edition page, not a rule); ISNADEND entries added — display only, reversible
+- render fix: rows that have prophetic-word bounds skipped ISNADEND entirely; matnHTML now clamps the end too, so 10 older entries from v667 also take effect
+- matnHTML hash for all 31,784 rows: 345 changed, every one inside the intended set (335 of the new 338 + 10 older), 0 collateral; gate 14/14
