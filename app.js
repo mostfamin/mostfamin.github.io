@@ -275,7 +275,9 @@ function matnHTML(i, from, to) {
   const segs = pSegs(i);
   if (!segs) return renderRow(i, from, to);
   const full = rows[i][0];
-  const lo = from === undefined ? 0 : from;
+  let lo = from === undefined ? 0 : from;
+  // v682: نفس الحكاية لبداية المتن — ISNAD كان بيتخطى للصفوف اللي ليها حدود كلام النبي ﷺ
+  if (from === undefined && typeof ISNAD !== 'undefined' && ISNAD[i] > lo) lo = ISNAD[i];
   // v678: الصفوف اللي ليها حدود كلام النبي ﷺ كانت بتتخطى ISNADEND، فتعليق الإمام كان بيفضل ظاهر
   let hi = to === undefined ? full.length : to;
   if (to === undefined && typeof ISNADEND !== 'undefined' && ISNADEND[i] && ISNADEND[i] < hi) hi = ISNADEND[i];

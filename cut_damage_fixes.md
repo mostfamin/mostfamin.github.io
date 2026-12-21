@@ -1040,3 +1040,13 @@
 ## v681 — twenty verse references corrected against the mushaf
 - 20 rows where the quoted text is an exact substring of exactly one verse and is not in the verse they cited: الليل ٥ (4), آل عمران ٩٢ (8), البقرة ١٩٦ (2), يوسف ١٨ (2), الحشر ٦ (2), ق ٣٩ (2)
 - text only in those rows; d0..d7 rebuilt; gate 14/14
+
+## v682 — six rows start at the matn (isnad residue removed)
+- 18640, 18996, 19736, 19870, 27867, 28072: the leading isnad only is dropped from the display (ISNAD), checked against the edition page title (first words of its matn); data untouched
+- gate 14/14
+
+## v682 — the display starts at the matn for rows that also have prophetic-word bounds
+- render fix: rows with PBOUNDS skipped ISNAD entirely, so isnad residue stayed on screen; matnHTML now clamps the start too (same class of bug as v678 for ISNADEND)
+- 6 more rows start at the matn, checked against the edition page title: 18640, 18996, 19736, 19870, 27867, 28072
+- ISNAD offsets re-checked against the display text (tashkeel applied): 3821 and 1854 corrected, 31646 removed (out of range)
+- matnHTML hash: 99 rows changed, all of them rows already in the ISNAD table; gate 14/14
