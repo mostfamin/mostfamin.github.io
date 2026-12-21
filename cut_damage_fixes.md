@@ -1073,3 +1073,8 @@
 - 26 citations corrected in data (rows listed in the report); 58 rows confirmed correct as cited and left alone; 8 rows unchanged (sura name spelling variant only)
 - rows changed in matnHTML: 26, all intended; 0 unintended
 - gate 14/14
+
+## v688 — fused Tirmidhi commentary, batch confirmed against the edition pages
+- 83 rows: commentary boundary confirmed from the edition page's matn paragraph (57 exact, 26 with >=0.75 token overlap); cut at «قال أبو عيسى» / «(قال) وفي الباب»
+- rows changed in matnHTML: 83, all intended; 0 unintended
+- gate 14/14
