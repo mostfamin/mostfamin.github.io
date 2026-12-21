@@ -1031,3 +1031,8 @@
 ## v679 — second batch of fused commentary rows (15)
 - 15 more rows settled against the edition and cut from the display (ISNADEND); same method, pages re-read after the number check
 - gate 14/14
+
+## v680 — three verse references corrected against the mushaf
+- 3383, 4748: reference corrected to الأنعام ٨٤ (the quoted verse is 6:84, not النساء ١٣٧)
+- 4831: reference corrected to الحشر ٩ (the quoted verse is 59:9, not القصص ٨١)
+- text only in those three rows; d0..d7 rebuilt; gate 14/14
