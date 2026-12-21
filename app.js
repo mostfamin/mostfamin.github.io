@@ -340,6 +340,7 @@ function renderRow(i, from, to) {
 let INDEX = [], bk = -1, sc = -1, pg = 0;
 const PAGE = 30;
 let rows = [], idx = [], sidx = [], bits = null, nbytes = 0, HID = new Set(), ALIAS = {}, ALT = new Set(), RB = null;
+let JSTR = '', JOFF = null; // v675: نص البحث كله في سلسلة واحدة — البحث بمسحة أصلية بدل ٣١٬٧٨٤ لفة JS
 let STORE_OK = false, bitsDirty = false; // لا كتابة على التخزين قبل اكتمال كل البيانات
 let GRP = [], gOf = [];
 let sel = new Set(), persisted = false;
@@ -451,7 +452,18 @@ async function loadParts(onPartial, onFull) {
   for (let j = 0; j < a0.length; j++) all[p0.s + j] = a0[j];
   await coreP;
   onPartial(all.slice(0, p0.s + p0.n));
-  await Promise.all([loadExtra()].concat(man.parts.slice(1).map(fill)));
+  // v675: التنزيل بالتوازي زي الأول، لكن فك الضغط والتحليل واحد ورا التاني مع نفسح للمتصفح
+  const bufs = man.parts.slice(1).map((p) => getFile(p.f, isGz));
+  bufs.forEach((b) => { b.catch(() => {}); });
+  const ex = loadExtra();
+  for (let k = 0; k < bufs.length; k++) {
+    const p = man.parts[k + 1];
+    const a = await gunzipJson(await bufs[k]);
+    if (!Array.isArray(a) || a.length !== p.n) throw new Error('part');
+    for (let j = 0; j < a.length; j++) all[p.s + j] = a[j];
+    await new Promise((r) => setTimeout(r, 0));
+  }
+  await ex;
   onFull(all.slice(0, TOTAL));
 }
 async function loadData() {
@@ -576,6 +588,20 @@ function hlApply(root, phrase, exact) {
 }
 let results = [];
 let sortMode = 'def';
+// v675: بناء سلسلة بحث واحدة (الصفوف مفصولة بـ U+0001) + مصفوفة بدايات الصفوف
+function buildSearchStr() {
+  const n = idx.length, off = new Int32Array(n + 1), parts = new Array(n);
+  let pos = 0;
+  for (let i = 0; i < n; i++) { off[i] = pos; const t = sidx[i] || ''; parts[i] = t; pos += t.length + 1; }
+  off[n] = pos;
+  JSTR = n ? parts.join('\u0001') + '\u0001' : '';
+  JOFF = off;
+}
+function rowOfPos(p) {
+  const off = JOFF; let lo = 0, hi = off.length - 2;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (off[mid] <= p) lo = mid; else hi = mid - 1; }
+  return lo;
+}
 function hasW(t, p) { // p as whole word(s) inside t (both single-spaced)
   const L = p.length;
   for (let k = t.indexOf(p); k !== -1; k = t.indexOf(p, k + 1)) if ((k === 0 || t.charCodeAt(k - 1) === 32) && (k + L === t.length || t.charCodeAt(k + L) === 32)) return true;
@@ -586,12 +612,33 @@ function search() {
   const phrase = words.join(' '), exact = $('exact').checked;
   results = []; spg = 0;
   if (phrase) {
-    for (let i = 0; i < idx.length; i++) {
-      if (HID.has(i)) continue;
-      if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
-      const t = sidx[i];
-      const ok = exact ? hasW(t, phrase) : t.indexOf(phrase) !== -1;
-      if (ok) results.push(i);
+    if (JSTR && JOFF) {
+      // v675: مسحة واحدة على السلسلة الكبيرة بدل لفة على ٣١٬٧٨٤ صف
+      const hay = JSTR, L = phrase.length, sp = 32, sep = 1;
+      let cur = 0;
+      for (let p = hay.indexOf(phrase); p !== -1; p = hay.indexOf(phrase, p + 1)) {
+        if (exact) {
+          const c1 = p === 0 ? sp : hay.charCodeAt(p - 1);
+          if (c1 !== sp && c1 !== sep) continue;
+          const c2 = p + L >= hay.length ? sp : hay.charCodeAt(p + L);
+          if (c2 !== sp && c2 !== sep) continue;
+        }
+        while (cur + 1 < JOFF.length - 1 && JOFF[cur + 1] <= p) cur++;
+        const i = cur;
+        if (results.length && results[results.length - 1] === i) continue;
+        if (HID.has(i)) continue;
+        if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
+        results.push(i);
+      }
+    } else {
+      for (let i = 0; i < idx.length; i++) {
+        if (HID.has(i)) continue;
+        if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
+        const t = sidx[i];
+        if (t === undefined) continue;
+        const ok = exact ? hasW(t, phrase) : t.indexOf(phrase) !== -1;
+        if (ok) results.push(i);
+      }
     }
     const seenG = new Set();
     results = results.filter((i) => { const g = gOf[i]; if (seenG.has(g)) return false; seenG.add(g); return true; });
@@ -2101,8 +2148,30 @@ $('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.t
 let TKM = null, tkReady = null;
 async function loadTk() {
   try { TKM = await gunzipJson(await getFile('tashkeel.gz', isGz)); } catch (e) { TKM = null; }
-  if (TKM) for (const k in TKM) { const i = +k; if (rows[i] && typeof TKM[k] === 'string' && TKM[k].length) rows[i][0] = TKM[k]; }
+  if (TKM) {
+    for (const k in TKM) { const i = +k; if (rows[i] && typeof TKM[k] === 'string' && TKM[k].length) rows[i][0] = TKM[k]; }
+    // v675: التشكيل بيوصل بعد أول عرض — منعيد رسم اللي ظاهر بس
+    try { if (rows.length) { if ($('q') && $('q').value.trim()) search(); else if (!$('browseView').hidden) renderBrowse(); } } catch (e) {}
+  }
   return TKM;
+}
+// v675: تطبيع النص على دفعات — كل دفعة ~٢٥٠٠ صف وبعدها نفسح للمتصفح
+function normRange(from, to) {
+  for (let i = from; i < to; i++) {
+    const t = norm(rows[i][0]);
+    idx[i] = t;
+    sidx[i] = (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A'));
+  }
+}
+function normRangeLater(from, to) {
+  let i = from;
+  const step = () => {
+    const end = Math.min(i + 2500, to);
+    normRange(i, end); i = end;
+    if (i < to) { setTimeout(step, 0); return; }
+    buildGroups(); buildSearchStr(); initTail();
+  };
+  setTimeout(step, 0);
 }
 function init(data) {
   rows = data; nbytes = Math.ceil((TOTAL || rows.length) / 8);
@@ -2110,12 +2179,11 @@ function init(data) {
   // v573: بناء تدريجي — init بيتنادى مرتين (جزء أول ثم الكل)، وكان بيعيد تطبيع ٣١٬٧٨٤ صف من الأول كل مرة
   const start = (idx.length && idx.length <= rows.length) ? idx.length : 0;
   if (!start) { idx = new Array(rows.length); sidx = new Array(rows.length); }
-  for (let i = start; i < rows.length; i++) {
-    const t = norm(rows[i][0]);
-    idx[i] = t;
-    sidx[i] = (t.indexOf('\u0624') < 0 && t.indexOf('\u0626') < 0 ? t : t.replace(/\u0624/g, '\u0648').replace(/\u0626/g, '\u064A'));
-  }
-  buildGroups();
+  // v675: المرة التانية (البيانات كلها) بتتطبع على دفعات بدل بلوك واحد طويل
+  if (start === 0 || rows.length - start <= 4000) { normRange(start, rows.length); buildGroups(); buildSearchStr(); }
+  else { normRangeLater(start, rows.length); return; }
+  initTail();
+}
 // ---- ترحيل إعادة كتابة المتون (السنن الأربعة): المعرّف ثابت، البصمة بتتغير ----
 // المفضلة والملاحظات محفوظة كـ[rowIndex, أول ٤٠ حرف من المتن, ...]. بعد ما السند يتشال من أول المتن
 // البصمة القديمة مش هتطابق، فبنجددها من المعرّف نفسه (المعرّف مش بيتغير)، وبنرجّع أي حاجة
@@ -2238,6 +2306,7 @@ function migrateStores() {
     localStorage.setItem(MIGR_KEY, '1');
   } catch (e) {}
 }
+function initTail() {
   migrateStores();
   migrateRebuild1();
   migrateRetext();
@@ -2299,7 +2368,7 @@ $('restoreBtn').addEventListener('click', () => {
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
 tkReady = loadTk();
-loadParts(async (part) => { await tkReady; init(part); }, async (full) => { await tkReady; init(full); }).catch(() => loadData().then(async (d) => { await tkReady; init(d); })).catch((er) => {
+loadParts(async (part) => { init(part); }, async (full) => { init(full); }).catch(() => loadData().then(async (d) => { init(d); })).catch((er) => {
   $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button> <button type="button" class="chip" id="resetLoad">تنظيف وإعادة التحميل</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
   const rs = $('resetLoad');

@@ -1009,3 +1009,9 @@
 ## v674 — row 19794 wording (no blue on the narrator's closing line)
 - 19794/1879: matn re-worded verb-first so the renderer does not mark the whole line as the Prophet's ﷺ words; the closing question and answer stay unquoted
 - d0..d7 rebuilt; gate 14/14
+
+## v675 — startup and search speed (no data or text change)
+- search: one native scan over a single joined normalized string instead of 31,784 JS calls (exact 183→132 ms, loose 167→94 ms, 4x CPU)
+- second data pass: normalization in 2,500-row chunks; parts decompressed one at a time with a yield between (max main-thread block 862→547 ms, cold)
+- tashkeel no longer blocks the first screen: applied when it arrives, then the visible view redraws
+- matnHTML hash for all 31,784 rows identical before/after; search results identical on 14 probe queries; gate 14/14
