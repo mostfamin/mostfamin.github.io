@@ -1089,3 +1089,9 @@
 - 21 ISNAD offsets set from hand-checked matn-start anchors (one per row); 18 of them visibly change the card, 3 were already rendered from the matn by the existing heuristic
 - rows changed in matnHTML: 18, all intended; 0 unintended
 - gate 14/14
+
+## v691 — fragment rows hidden from display (user decision «شيل»)
+- hidden.json: 53 rows with no matn (chain ending at «مثله/نحوه/بهذا الإسناد/ذلك/(ح)», or commentary-only). data.gz untouched, reversible by emptying hidden.json
+- 33 rows from the same batch kept visible: they carry a short matn statement, hiding them would remove hadith content
+- displayed rows 31,731 (was 31,784), cards 30,387 (was 30,436)
+- gate 14/14
