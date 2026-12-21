@@ -1036,3 +1036,7 @@
 - 3383, 4748: reference corrected to الأنعام ٨٤ (the quoted verse is 6:84, not النساء ١٣٧)
 - 4831: reference corrected to الحشر ٩ (the quoted verse is 59:9, not القصص ٨١)
 - text only in those three rows; d0..d7 rebuilt; gate 14/14
+
+## v681 — twenty verse references corrected against the mushaf
+- 20 rows where the quoted text is an exact substring of exactly one verse and is not in the verse they cited: الليل ٥ (4), آل عمران ٩٢ (8), البقرة ١٩٦ (2), يوسف ١٨ (2), الحشر ٦ (2), ق ٣٩ (2)
+- text only in those rows; d0..d7 rebuilt; gate 14/14
