@@ -1095,3 +1095,10 @@
 - 33 rows from the same batch kept visible: they carry a short matn statement, hiding them would remove hadith content
 - displayed rows 31,731 (was 31,784), cards 30,387 (was 30,436)
 - gate 14/14
+
+## v692 — last of the three lists
+- 2 rows with a mis-closed Prophet's-words quote (18515, 19410): closing » moved to the end of the matn per the edition pages (Tirmidhi 389, 1433), commentary cut at the same point
+- 2 referral rows with no independent matn (18206, 18618) hidden per the standing ruling
+- displayed rows 31,729, cards 30,385; hidden total 55
+- rows changed in matnHTML: 2, both intended
+- gate 14/14
