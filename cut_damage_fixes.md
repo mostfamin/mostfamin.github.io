@@ -1116,3 +1116,8 @@
 - rows changed in matnHTML: 1 (26878), intended
 - displayed rows 31,731, cards 30,387
 - gate 14/14
+
+## v695 — report fix: row 4162 prophetic-words marking
+- PBOUNDS for 4162 was one segment covering the narration instead of the Prophet's words; replaced with two segments: «هذا من أهل النار» and «قم يا فلان… بالرجل الفاجر»
+- rows changed in matnHTML: 1 (4162), intended
+- gate 14/14
