@@ -1078,3 +1078,9 @@
 - 83 rows: commentary boundary confirmed from the edition page's matn paragraph (57 exact, 26 with >=0.75 token overlap); cut at «قال أبو عيسى» / «(قال) وفي الباب»
 - rows changed in matnHTML: 83, all intended; 0 unintended
 - gate 14/14
+
+## v689 — rest of the marker-confirmed fused commentary rows
+- 56 rows: commentary marker present («قال أبو عيسى» / «(قال) وفي الباب»), pre-marker text balanced (no open quote/brace), not ending mid-chain; edition confirmation unavailable or weak for these, the marker itself is the boundary
+- 2 rows skipped: unbalanced quote before the marker
+- rows changed in matnHTML: 56, all intended; 0 unintended
+- gate 14/14
