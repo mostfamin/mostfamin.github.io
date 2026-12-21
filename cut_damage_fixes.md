@@ -1063,3 +1063,7 @@
 - 21 rows where the text before the first commentary marker also exists as a complete matn in another book's narration (Bukhari/Muslim/Abu Dawud/Nasa'i/Ibn Majah), so the marker is the true boundary: cut at the marker (ISNADEND, display only)
 - 2 rows rejected because the pre-marker text is the imam's own analysis (18343, 18717)
 - gate 14/14
+
+## v686 — another batch of fused commentary rows (parallel-narration check)
+- rows whose pre-marker text is confirmed as a complete matn by a parallel narration in another book, and whose post-marker text contains no matn (no quote, no ﷺ, no new chain): cut at the marker (ISNADEND, display only)
+- gate 14/14
