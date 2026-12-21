@@ -1005,3 +1005,7 @@
 - 19719/1789, 19794/1879, 19830/1923, 19927/2038: matn restored from the edition (no isnad, no imam grading; Prophet's words in «»)
 - 1879: the closing line is the narrator's question and answer, not his words — left unquoted
 - hidden.json now empty (0 hidden); d0..d7 rebuilt; gate 14/14
+
+## v674 — row 19794 wording (no blue on the narrator's closing line)
+- 19794/1879: matn re-worded verb-first so the renderer does not mark the whole line as the Prophet's ﷺ words; the closing question and answer stay unquoted
+- d0..d7 rebuilt; gate 14/14
