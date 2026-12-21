@@ -1067,3 +1067,9 @@
 ## v686 — another batch of fused commentary rows (parallel-narration check)
 - rows whose pre-marker text is confirmed as a complete matn by a parallel narration in another book, and whose post-marker text contains no matn (no quote, no ﷺ, no new chain): cut at the marker (ISNADEND, display only)
 - gate 14/14
+
+## v687 — verse citations re-checked against a corrected Quran text
+- reference text replaced (previous corpus had orthographic errors); matching normalised for rasm/imla'i differences and split on multi-verse quote marks
+- 26 citations corrected in data (rows listed in the report); 58 rows confirmed correct as cited and left alone; 8 rows unchanged (sura name spelling variant only)
+- rows changed in matnHTML: 26, all intended; 0 unintended
+- gate 14/14
