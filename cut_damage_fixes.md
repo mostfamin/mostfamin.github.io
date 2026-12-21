@@ -1019,3 +1019,6 @@
 ## v676 — first paint before any heavy work
 - normalisation always runs in chunks (the first 3,000 rows too), and the remaining parts start downloading after the first frame
 - aim: warm first paint back under 200 ms while keeping the smaller main-thread blocks; gate 14/14
+
+## v677 — first paint takes priority over the first normalisation chunk
+- the first chunk now runs after a frame boundary (requestAnimationFrame → task) instead of immediately; gate 14/14

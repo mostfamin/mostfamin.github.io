@@ -2173,7 +2173,8 @@ function normRangeLater(from, to) {
     if (i < to) { setTimeout(step, 0); return; }
     buildGroups(); buildSearchStr(); initTail();
   };
-  setTimeout(step, 0);
+  // v677: أول دفعة بعد أول رسمة — الرسم بياخد الأولوية على أي شغل تقيل
+  requestAnimationFrame(() => setTimeout(step, 0));
 }
 function init(data) {
   rows = data; nbytes = Math.ceil((TOTAL || rows.length) / 8);
