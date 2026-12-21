@@ -1058,3 +1058,8 @@
 ## v684 — two more rows start at the matn
 - 2280 (البخاري 2291), 19789 (الترمذي 1874): leading isnad only dropped from the display (ISNAD), matn start from the edition page title; data untouched
 - gate 14/14
+
+## v685 — 21 more fused commentary rows cut (parallel-narration check)
+- 21 rows where the text before the first commentary marker also exists as a complete matn in another book's narration (Bukhari/Muslim/Abu Dawud/Nasa'i/Ibn Majah), so the marker is the true boundary: cut at the marker (ISNADEND, display only)
+- 2 rows rejected because the pre-marker text is the imam's own analysis (18343, 18717)
+- gate 14/14
