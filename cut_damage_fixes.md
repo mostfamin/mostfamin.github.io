@@ -1054,3 +1054,7 @@
 ## v683 — four more rows start at the matn
 - 17356 (أبو داود 2287), 22113 (النسائي 1716), 27201 (أبو داود 4032), 31288 (النسائي 5686): leading isnad only dropped from the display (ISNAD), matn start read from the edition page title; data untouched
 - gate 14/14
+
+## v684 — two more rows start at the matn
+- 2280 (البخاري 2291), 19789 (الترمذي 1874): leading isnad only dropped from the display (ISNAD), matn start from the edition page title; data untouched
+- gate 14/14
