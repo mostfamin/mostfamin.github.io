@@ -1109,3 +1109,10 @@
 - rows changed in matnHTML: 1 (31640), intended
 - displayed rows 31,730, cards 30,386
 - gate 14/14
+
+## v694 — restore row 26878 (hidden wrongly)
+- 26878 holds Abu Dawud 3611's matn behind an opening fragment and a repeated isnad; verified against the edition page (Abu Dawud 3611)
+- removed from hidden.json (53 remain), display starts at «قال سليمان»
+- rows changed in matnHTML: 1 (26878), intended
+- displayed rows 31,731, cards 30,387
+- gate 14/14
