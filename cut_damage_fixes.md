@@ -1015,3 +1015,7 @@
 - second data pass: normalization in 2,500-row chunks; parts decompressed one at a time with a yield between (max main-thread block 862→547 ms, cold)
 - tashkeel no longer blocks the first screen: applied when it arrives, then the visible view redraws
 - matnHTML hash for all 31,784 rows identical before/after; search results identical on 14 probe queries; gate 14/14
+
+## v676 — first paint before any heavy work
+- normalisation always runs in chunks (the first 3,000 rows too), and the remaining parts start downloading after the first frame
+- aim: warm first paint back under 200 ms while keeping the smaller main-thread blocks; gate 14/14

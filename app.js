@@ -453,6 +453,8 @@ async function loadParts(onPartial, onFull) {
   await coreP;
   onPartial(all.slice(0, p0.s + p0.n));
   // v675: التنزيل بالتوازي زي الأول، لكن فك الضغط والتحليل واحد ورا التاني مع نفسح للمتصفح
+  // v676: نستنى أول رسمة قبل ما نبدأ نزّل ونفك باقي الأجزاء
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const bufs = man.parts.slice(1).map((p) => getFile(p.f, isGz));
   bufs.forEach((b) => { b.catch(() => {}); });
   const ex = loadExtra();
@@ -2179,10 +2181,8 @@ function init(data) {
   // v573: بناء تدريجي — init بيتنادى مرتين (جزء أول ثم الكل)، وكان بيعيد تطبيع ٣١٬٧٨٤ صف من الأول كل مرة
   const start = (idx.length && idx.length <= rows.length) ? idx.length : 0;
   if (!start) { idx = new Array(rows.length); sidx = new Array(rows.length); }
-  // v675: المرة التانية (البيانات كلها) بتتطبع على دفعات بدل بلوك واحد طويل
-  if (start === 0 || rows.length - start <= 4000) { normRange(start, rows.length); buildGroups(); buildSearchStr(); }
-  else { normRangeLater(start, rows.length); return; }
-  initTail();
+  // v675/v676: التطبيع على دفعات دايمًا — بنفسح للمتصفح يرسم أول حاجة قبل أي شغل تقيل
+  normRangeLater(start, rows.length);
 }
 // ---- ترحيل إعادة كتابة المتون (السنن الأربعة): المعرّف ثابت، البصمة بتتغير ----
 // المفضلة والملاحظات محفوظة كـ[rowIndex, أول ٤٠ حرف من المتن, ...]. بعد ما السند يتشال من أول المتن
