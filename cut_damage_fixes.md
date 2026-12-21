@@ -1084,3 +1084,8 @@
 - 2 rows skipped: unbalanced quote before the marker
 - rows changed in matnHTML: 56, all intended; 0 unintended
 - gate 14/14
+
+## v690 — list-2 rows: display starts at the matn, isnad residue dropped
+- 21 ISNAD offsets set from hand-checked matn-start anchors (one per row); 18 of them visibly change the card, 3 were already rendered from the matn by the existing heuristic
+- rows changed in matnHTML: 18, all intended; 0 unintended
+- gate 14/14
