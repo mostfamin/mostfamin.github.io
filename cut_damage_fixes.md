@@ -1146,3 +1146,10 @@
 - rows changed in matnHTML: 8 (19076's displayed matn is cut before the edited part, so its card is unchanged)
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v699 — quote boundary in row 28221
+- row 28221: the closing quote mark that sat after a narrator attribution moved to the end of the quoted statement
+- data.gz md5 734d45aedf8a2096d8281df2905af091; d0..d7 re-split; pbounds unchanged
+- rows changed in matnHTML: 1, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
