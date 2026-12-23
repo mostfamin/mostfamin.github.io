@@ -1118,6 +1118,14 @@
 - gate 14/14
 
 ## v695 — report fix: row 4162 prophetic-words marking
-- PBOUNDS for 4162 was one segment covering the narration instead of the Prophet's words; replaced with two segments: «هذا من أهل النار» and «قم يا فلان… بالرجل الفاجر»
+- PBOUNDS for 4162 was one segment covering the narration instead of the Prophet's words; replaced with two segments (bounds only, no text in log)
 - rows changed in matnHTML: 1 (4162), intended
+- gate 14/14
+
+## v696 — report fixes: prophetic-words marking in 5 rows
+- reports: 5 (books: Bukhari 2, Muslim 1, Abu Dawud 1, Ibn Majah 1)
+- PBOUNDS added for rows 6302, 6309, 14502, 16735, 29961 (29961 got 2 segments); no data change
+- pbounds.js md5 7804f53e75387eeddeaec3c9d23e96c3, rows 3913
+- rows changed in matnHTML: 5, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
