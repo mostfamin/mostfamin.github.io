@@ -1129,3 +1129,12 @@
 - rows changed in matnHTML: 5, intended
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v697 — report fixes: verse citation and a misplaced quote mark
+- reports: 3 (books: Muslim 2, Tirmidhi 1)
+- rows 15205, 15207: al-Isra citation added after each verse quote (both occurrences), trailing quote closed
+- row 28204: quote mark moved from inside a word to the start of the quoted statement
+- data.gz md5 9e107e2f6bb9ac81dbc78677cb6424cb; d0..d7 re-split; pbounds unchanged (7804f53e75387eeddeaec3c9d23e96c3)
+- rows changed in matnHTML: 3, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
