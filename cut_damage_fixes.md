@@ -1138,3 +1138,11 @@
 - rows changed in matnHTML: 3, intended
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v698 — misplaced quote marks in nine rows
+- rows 19076, 20129, 24023, 24285, 25118, 25506, 27988, 28097, 28221 (books: Tirmidhi 5, Ibn Majah 4)
+- a quote mark sitting inside a word moved to the start of the quoted statement; paired close marks realigned where they were attached to the wrong word; two pairs that wrapped no quoted statement removed
+- data.gz md5 1a38cd78c654a1306e9fa8b67462b4b1; d0..d7 re-split; pbounds unchanged
+- rows changed in matnHTML: 8 (19076's displayed matn is cut before the edited part, so its card is unchanged)
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
