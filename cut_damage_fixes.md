@@ -1153,3 +1153,13 @@
 - rows changed in matnHTML: 1, intended
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v700 — truncated matn starts completed from the documented sources
+- scan: all 31,784 rows checked against the six book corpora for a start that falls inside a word; 11 rows qualified
+- completed: 10 rows (18300, 19631, 22854, 23886, 25118, 26348, 28086, 28110, 28212, 28272) — books: Tirmidhi 6, Ibn Majah 3, Nasa'i 1
+- each prefix taken from the matching hadith in its book corpus (Tirmidhi 135/1687/3104/3134/3266/3343, Ibn Majah 23/1550/3079, Nasa'i 2519); quote marks realigned to the completed text
+- left untouched: 1 row (30273) where the only difference was a dropped conjunction, not a truncated word
+- data.gz md5 d02de4c380b418cc4697ce1c1df22e54; d0..d7 re-split; pbounds and isnad offsets shifted for the edited rows
+- rows changed in matnHTML: 10, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
