@@ -1183,3 +1183,12 @@
 - rows changed in matnHTML: 3, intended
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v703 — report fixes: prophetic-words bounds (2 rows)
+- reports: 2 (books: Bukhari 1, Muslim 1)
+- row 3185: two prophetic statements inside the narration marked blue
+- row 11084: whole matn marked blue (it is all the Prophet's words)
+- pbounds.js md5 b940a73c50e57c26c140d490485c8373, rows 3915; data.gz unchanged
+- rows changed in matnHTML: 2, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
