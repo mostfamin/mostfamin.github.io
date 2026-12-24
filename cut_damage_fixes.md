@@ -1172,3 +1172,14 @@
 - rows changed in matnHTML: 5
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v702 — report fixes: Abu Dawud rows
+- reports: 4 (book: Abu Dawud 4)
+- row 16695: prophetic-words bounds added (two segments)
+- row 27175: stale display-start offset removed; the card now shows the matn instead of its tail
+- row 27732: opening of the hadith completed from Abu Dawud 4712; quote marks unchanged
+- row 16076: no change - Abu Dawud 768 is itself an abridged cross-reference ending at the same words
+- data.gz md5 7734583970b4e5574017f08d96d6fa12; pbounds.js md5 b0be08e8182cebef76922537f19d8693; isnad.js md5 2bdaffcbb3ae95ec231620e5126a5014
+- rows changed in matnHTML: 3, intended
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
