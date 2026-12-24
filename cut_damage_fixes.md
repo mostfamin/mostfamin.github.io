@@ -1163,3 +1163,12 @@
 - rows changed in matnHTML: 10, intended
 - hidden 53 unchanged; rows 31784, displayed 31731
 - gate 14/14
+
+## v701 — weak-addition spans re-anchored to their hadiths
+- weak.json was keyed to the row numbering of an older dataset: 7 ranges pointed past the end of their rows and 4 more marked unrelated fragments
+- rebuilt by locating each span's own phrase in the current data within the same book: 10 rows, 11 spans, all in-bounds
+- dropped 1 entry (row id 12359): its span pointed past the end of the text it was written against, so the intended phrase cannot be identified
+- books: Abu Dawud 3, Tirmidhi 2, Nasa'i 2, Ibn Majah 3
+- rows changed in matnHTML: 5
+- hidden 53 unchanged; rows 31784, displayed 31731
+- gate 14/14
