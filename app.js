@@ -764,10 +764,10 @@ function navApply(s) {
   } finally { NAV_LOCK = false; }
 }
 window.addEventListener('popstate', (e) => navApply(e.state && e.state.nav));
-// ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim chapters ----
+// ---- صحيح الكتب الستة (inside الفهرس): whole library grouped by narration (narr.json), ordered by Sahih Muslim hadith order; the rest of the books follow ----
 let NARR = null, NG = [], npg = 0, nch = -1, NCH = [], NSEL = -1;
 let ROWGI = new Map();
-const OK_ORDER = 'sahih.narr.order.v1';
+const OK_ORDER = 'sahih.narr.order.v2';   // v2: الترتيب بقى بترتيب أحاديث صحيح مسلم، فالترتيب اليدوي القديم (v1) ما يتطبقش تلقائيًا
 let UORD = {};
 try { UORD = JSON.parse(localStorage.getItem(OK_ORDER) || '{}') || {}; } catch (e) { UORD = {}; }
 const ordSave = () => { try { localStorage.setItem(OK_ORDER, JSON.stringify(UORD)); } catch (e) {} };
@@ -1193,7 +1193,7 @@ function wbooks(rs) {
   const order = BOOK_NAMES, names = [];
   rs.forEach((r) => {
     String(rows[r][1] || '').split('\u060C').forEach((x) => {
-      x = String(x || '').replace(/^صحيح\s+/, '').trim();
+      x = String(x || '').replace(/^\s*صحيح\s+/, '').trim();   // الأسماء بعد الفاصلة بتبدأ بمسافة، فالتنضيف قبل trim
       if (x && names.indexOf(x) < 0) names.push(x);
     });
   });
