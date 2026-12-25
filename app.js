@@ -1570,7 +1570,7 @@ function saveLists() {
 }
 const findList = (id) => LISTS.find((l) => l.id === id);
 const inList = (l, i) => l.items.some((it) => it[0] === i);
-const visItems = (l) => l.items.filter((it) => !HID.has(it[0]));
+const visItems = (l) => l.items.filter((it) => it[0] >= 0 && it[0] < rows.length);   // v707: القوائم بتعرض المحفوظ حتى لو الصف مخفي من الفهرس
 const FAVN = 'المفضلة';
 const isFav = (l) => l.name === FAVN;
 const favList = () => { let l = LISTS.find(isFav); if (!l) { l = { id: 'fav', name: FAVN, items: [] }; LISTS.unshift(l); } return l; };
@@ -2076,7 +2076,7 @@ function renderLists() {
   const l = lv && lv !== '#n' ? findList(lv) : null;
   if (lv === '#n') {
     const seenN = new Set(), ns = [];
-    NOTES.filter((n) => !HID.has(n[0])).sort((x, y) => x[0] - y[0]).forEach((n) => { const r = repOf(n[0]); if (!seenN.has(r)) { seenN.add(r); ns.push([r, n[1], n[2]]); } });
+    NOTES.filter((n) => rows[n[0]] !== undefined).sort((x, y) => x[0] - y[0]).forEach((n) => { const r = repOf(n[0]); if (!seenN.has(r)) { seenN.add(r); ns.push([r, n[1], n[2]]); } });
     const pages = Math.max(1, Math.ceil(ns.length / PAGE));
     if (lpg >= pages) lpg = pages - 1;
     h = '<button type="button" class="back" data-act="lback">› قوائمي</button><h2 class="bh">خواطري</h2><p class="muted">' + ar(ns.length) + ' خاطرة' + (ns.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p><div>' +
@@ -2085,7 +2085,7 @@ function renderLists() {
       (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   } else if (!l) {
     lv = '';
-    h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => !HID.has(n[0])).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
+    h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => rows[n[0]] !== undefined).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
       '<li><button type="button" class="bitem" data-open="' + x.id + '"><span class="bname">' + esc(x.name) + '</span><span class="bsub">' + ar(visItems(x).length) + ' حديثًا</span></button></li>').join('') + '</ul>'
       : '<p class="note">لا توجد قوائم بعد. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم الذي تحب، مثل «الجنة».</p>') +
       '<div class="lsnew"><input id="newName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" class="chip on" data-act="mk">إنشاء</button></div>' +
