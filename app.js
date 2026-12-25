@@ -1197,10 +1197,8 @@ function wbooks(rs) {
       if (x && names.indexOf(x) < 0) names.push(x);
     });
   });
-  names.sort((a, b) => {
-    const ia = order.findIndex((n) => a.indexOf(n) >= 0), ib = order.findIndex((n) => b.indexOf(n) >= 0);
-    return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib);
-  });
+  const ord = (a) => { const i = order.findIndex((n) => a.indexOf(n.replace(/^\s*صحيح\s+/, '')) >= 0); return i < 0 ? 9 : i; };
+  names.sort((a, b) => ord(a) - ord(b));
   return names.join('\u060C ');
 }
 function trimQuote(t, a, b) {
