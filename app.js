@@ -1552,16 +1552,40 @@ function loadLists() {
     const out = [];
     l.items.forEach((it) => {
       const i = it[0], f = it[1];
-      if (idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
-      if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
+      const okRow = (typeof i === 'number' && i >= 0 && i < rows.length);
+      if (okRow && idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
+      if (!first) { first = new Map(); idx.forEach((t, k) => { const q = (t || '').slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
       const ai = aliasOf(f, i);
-      if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; } else if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else { changed = true; keepOrphan('lists', it); }
+      if (ai !== undefined && idx[ai] !== undefined) { out.push([ai, fpr(ai)]); changed = true; }
+      else if (first.has(f)) { out.push([first.get(f), f]); changed = true; }
+      else if (okRow && idx[i] !== undefined) { out.push([i, fpr(i)]); changed = true; }
+      else if (okRow) { out.push([i, f]); changed = true; }
+      else { changed = true; keepOrphan('lists', it); }
     });
     l.items = out;
   });
   const rcL = remapAll();
   favList();
-  if (changed || rcL) saveLists();
+  const restored = restoreOrphans();
+  if (changed || rcL || restored) saveLists();
+}
+function restoreOrphans() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(OKEY) || 'null'); } catch (e) { return 0; }
+  if (!o || !Array.isArray(o.lists) || !o.lists.length) return 0;
+  let n = 0;
+  let l = LISTS.find((x) => x.name === 'مسترجعة');
+  o.lists.forEach((it) => {
+    if (!Array.isArray(it)) return;
+    const i = it[0], f = it[1];
+    let row = (typeof i === 'number' && i >= 0 && i < rows.length && idx[i] !== undefined) ? i : -1;
+    if (row < 0 && typeof f === 'string') { for (let k = 0; k < idx.length; k++) { if (idx[k] && idx[k].slice(0, 40) === f) { row = k; break; } } }
+    if (row < 0) return;
+    if (!l) { l = { id: newId(), name: 'مسترجعة', items: [] }; LISTS.push(l); }
+    if (!l.items.some((x) => x[0] === row)) { l.items.push([row, fpr(row)]); n++; }
+  });
+  try { o.lists = []; localStorage.setItem(OKEY, JSON.stringify(o)); } catch (e) {}
+  return n;
 }
 function saveLists() {
   if (!STORE_OK) return false;
