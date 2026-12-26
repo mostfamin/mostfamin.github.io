@@ -2128,7 +2128,7 @@ function renderLists() {
       (isFav(l) ? '' : '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div>') +
       (und ? '<div class="lacts"><button type="button" class="chip on" data-act="undo">↩ تراجع عن الترتيب</button></div>' : '') + '<div>' +
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
-        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true, i) + (n < Math.min(PAGE, items.length - lpg * PAGE) - 1 ? '<div class="mvsep"><button type="button" class="mvsw" aria-label="بدّل الحديثين المتجاورين" title="بدّل الحديثين"><span>▲</span><span>▼</span></button></div>' : ''); }).join('')
+        return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true, i); }).join('')
         : '<p class="note">القائمة فارغة. افتح أي حديث واضغط زر القائمة لإضافته هنا.</p>') +
       '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
@@ -2143,6 +2143,16 @@ function renderLists() {
     } else { oslot.hidden = true; oslot.innerHTML = ''; }
   }
 }
+// v743: أزرار الترتيب بقت في شريط الأدوات (خارج listsView) — ربط مباشر
+(function () {
+  const os = document.getElementById('ordSlot');
+  if (!os) return;
+  os.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-ord]');
+    if (!b || b.disabled) return;
+    lMove(b.dataset.ord === 'up' ? -1 : 1);
+  });
+})();
 $('listsView').addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) { const a = e.target.closest('article.card[data-gi]'); if (a && lv) lSelect(+a.dataset.gi); return; }
