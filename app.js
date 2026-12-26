@@ -721,7 +721,6 @@ function setMode(m) {
   $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
   const tabs = { tabS: !(m === 'b' || m === 't' || m === 'l'), tabB: m === 'b', tabT: m === 't', tabL: m === 'l' };
   Object.keys(tabs).forEach((k) => { const el = $(k); el.classList.toggle('on', tabs[k]); el.setAttribute('aria-selected', tabs[k] ? 'true' : 'false'); });
-  if (m !== 'l') { const os0 = document.getElementById('ordSlot'); if (os0) { os0.hidden = true; os0.innerHTML = ''; } }
   if (m === 'b') renderBrowse();
   if (m === 't') renderProgress();
   if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
@@ -2052,10 +2051,10 @@ function lItems() {
   return out;
 }
 function lUpdBar() {
-  const bar = document.getElementById('ordSlot'); if (!bar || bar.hidden) return;
+  const bar = $('listsView').querySelector('#ordbar'); if (!bar) return;
   const items = lItems(), pos = LSEL >= 0 ? items.findIndex((x) => x[0] === LSEL) + 1 : 0;
   const nm = bar.querySelector('.onum');
-  if (nm) nm.textContent = pos ? ar(pos) + '/' + ar(items.length) : '٠/' + ar(items.length);
+  if (nm) nm.textContent = pos ? 'الحديث ' + ar(pos) + ' من ' + ar(items.length) : 'اضغط حديثًا لتحديده';
   bar.querySelectorAll('.ob').forEach((b) => { b.disabled = !pos; });
 }
 function lSelect(gi) {
@@ -2130,18 +2129,9 @@ function renderLists() {
       (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
         return cardHTML(i, ar(lpg * PAGE + n + 1), '<button type="button" class="chip rm" data-rm="' + i + '" aria-label="أزل من القائمة" title="أزل من القائمة"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="#e11d1d" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg></button>', false, true, i) + (n < Math.min(PAGE, items.length - lpg * PAGE) - 1 ? '<div class="mvsep"><button type="button" class="mvsw" aria-label="بدّل الحديثين المتجاورين" title="بدّل الحديثين"><span>▲</span><span>▼</span></button></div>' : ''); }).join('')
         : '<p class="note">القائمة فارغة. افتح أي حديث واضغط زر القائمة لإضافته هنا.</p>') +
-      '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
+      '</div>' + (items.length > 1 ? '<div id="ordbar"><button type="button" class="ob" data-ord="up" aria-label="حرّك الحديث المختار لأعلى"' + (LSEL >= 0 ? '' : ' disabled') + '>▲</button><span class="onum">' + (LSEL >= 0 ? 'الحديث ' + ar(items.findIndex(function(x){return x[0] === LSEL;}) + 1) + ' من ' + ar(items.length) : 'اضغط حديثًا لتحديده') + '</span><button type="button" class="ob" data-ord="dn" aria-label="حرّك الحديث المختار لأسفل"' + (LSEL >= 0 ? '' : ' disabled') + '>▼</button></div>' : '') + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
   }
   v.innerHTML = h; decorNotes(v);
-  // v740: أزرار ترتيب القائمة في نفس سطر شريط الأدوات السفلي بدل شريط منفصل فوقه
-  const oslot = document.getElementById('ordSlot');
-  if (oslot) {
-    if (lv && lv !== '#n' && findList(lv) && lItems().length > 1) {
-      const tot = lItems().length, pos = LSEL >= 0 ? lItems().findIndex(function (x) { return x[0] === LSEL; }) + 1 : 0;
-      oslot.hidden = false;
-      oslot.innerHTML = '<button type="button" class="ob" data-ord="up" aria-label="حرّك الحديث المختار لأعلى"' + (pos ? '' : ' disabled') + '>▲</button><span class="onum">' + (pos ? ar(pos) + '/' + ar(tot) : '٠/' + ar(tot)) + '</span><button type="button" class="ob" data-ord="dn" aria-label="حرّك الحديث المختار لأسفل"' + (pos ? '' : ' disabled') + '>▼</button>';
-    } else { oslot.hidden = true; oslot.innerHTML = ''; }
-  }
 }
 $('listsView').addEventListener('click', (e) => {
   const t = e.target.closest('button');
