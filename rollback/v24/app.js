@@ -1,0 +1,551 @@
+'use strict';
+const BOOKS = ['الكل', 'صحيح البخاري', 'صحيح مسلم', 'صحيح أبي داود', 'صحيح الترمذي', 'صحيح النسائي', 'صحيح ابن ماجه'];
+const BOOK_NAMES = BOOKS.slice(1);
+const LIMIT = 50;
+let spg = 0;
+const KEY = 'sahih.read.v1';
+const DIAC = /[\u0610-\u061A\u064B-\u0655\u0670\u06D6-\u06ED\u0640]/g;
+function norm(s) {
+  return s.replace(DIAC, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\u0649/g, '\u064A').replace(/\u0629/g, '\u0647')
+    .replace(/[^\u0621-\u064A0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+const HAR = '[\\u0610-\\u061A\\u064B-\\u0655\\u0670]*';
+const SAL = '\\u0635' + HAR + '\\u0644' + HAR + '[\\u0649\\u064A]' + HAR + '\\s+\\u0627' + HAR + '\\u0644' + HAR + '\\u0644' + HAR + '\\u0647' + HAR +
+  '\\s+\\u0639' + HAR + '\\u0644' + HAR + '\\u064A' + HAR + '\\u0647' + HAR + '\\s+\\u0648' + HAR + '\\u0633' + HAR + '\\u0644' + HAR + '\\u0645' + HAR;
+const TOKEN = new RegExp(SAL + '|\\{[^{}]*\\}|\\([^()]*\\)', 'g');
+const TOKEN_NOPAREN = new RegExp(SAL + '|\\{[^{}]*\\}', 'g');
+const parenIsVerse = (inner, book) => book.includes('الترمذي') || norm(inner) === 'الحمد';
+const ar = (n) => n.toLocaleString('ar-EG');
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+function renderMatn(matn, book, allowParen) {
+  const re = allowParen === false ? TOKEN_NOPAREN : TOKEN;
+  const parts = matn.split(re), marks = matn.match(re) || [];
+  let out = '';
+  for (let i = 0; i < parts.length; i++) {
+    out += esc(parts[i]);
+    if (i < marks.length) {
+      const m = marks[i];
+      if (m[0] === '{' || (m[0] === '(' && parenIsVerse(m.slice(1, -1), book))) out += '<span class="aya">' + esc(m) + '</span>';
+      else if (m[0] === '(') out += renderMatn(m, book, false);
+      else out += '<span class="sal">\uFDFA</span>';
+    }
+  }
+  return out;
+}
+
+let WEAK = {};
+function renderRow(i) {
+  const t = rows[i][0], b = rows[i][1], w = WEAK[i] || [];
+  const q = [];
+  if ((t.match(/"/g) || []).length % 2 === 0) { const re = /"[^"]*"/g; let m; while ((m = re.exec(t))) q.push([m.index, m.index + m[0].length]); }
+  if (!w.length && !q.length) return renderMatn(t, b);
+  const cuts = new Set([0, t.length]);
+  w.forEach(([x, y]) => { cuts.add(x); cuts.add(y); }); q.forEach(([x, y]) => { cuts.add(x); cuts.add(y); });
+  const c = Array.from(cuts).sort((x, y) => x - y);
+  let out = '';
+  for (let k = 0; k < c.length - 1; k++) {
+    const x = c[k], y = c[k + 1];
+    let h = renderMatn(t.slice(x, y), b);
+    if (w.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<span class="weak">' + h + '</span>';
+    if (q.some(([a1, b1]) => x >= a1 && y <= b1)) h = '<b class="pq">' + h + '</b>';
+    out += h;
+  }
+  return out;
+}
+let INDEX = [], bk = -1, sc = -1, pg = 0;
+const PAGE = 30;
+let rows = [], idx = [], tok = [], bits = null, nbytes = 0, HID = new Set();
+let sel = new Set(), persisted = false;
+const isBit = (i) => (bits[i >> 3] & (1 << (i & 7))) !== 0;
+function encode() { let b = ''; for (let i = 0; i < bits.length; i++) b += String.fromCharCode(bits[i]); return btoa(b); }
+function decode(code) {
+  const o = new Uint8Array(nbytes);
+  try { const b = atob(code); for (let i = 0; i < Math.min(b.length, nbytes); i++) o[i] = b.charCodeAt(i); } catch (e) {}
+  return o;
+}
+// Returns the progress bytes only for a complete, well-formed code; null otherwise.
+function readCode(code) {
+  code = String(code || '').replace(/\s+/g, '');
+  if (code.slice(0, 4) !== 'HR1:') return null;
+  const s = code.slice(4);
+  if (!s || !/^[A-Za-z0-9+/]+={0,2}$/.test(s)) return null;
+  let b;
+  try { b = atob(s); } catch (e) { return null; }
+  if (b.length < nbytes) return null;
+  const o = new Uint8Array(nbytes);
+  for (let i = 0; i < nbytes; i++) o[i] = b.charCodeAt(i);
+  return o;
+}
+function save() {
+  try { localStorage.setItem(KEY, encode()); $('psave').textContent = 'محفوظ على الجهاز.'; }
+  catch (e) { $('psave').textContent = 'تعذّر الحفظ على الجهاز: ' + e.message; }
+}
+
+async function loadData() {
+  try { INDEX = (await (await fetch('index.json')).json()).map((x) => x); } catch (e) {}
+  try { WEAK = await (await fetch('weak.json')).json(); } catch (e) {}
+  try { HID = new Set(await (await fetch('hidden.json')).json()); INDEX.forEach((b) => b.secs.forEach((x) => { x[1] = x[1].filter((r) => !HID.has(r)); })); } catch (e) {}
+  const res = await fetch('data.gz');
+  if (!res.ok) throw new Error('fetch');
+  const s = res.body.pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(s).text());
+}
+
+function stats() {
+  const tot = BOOK_NAMES.map(() => 0), rd = BOOK_NAMES.map(() => 0);
+  let all = 0;
+  for (let i = 0; i < rows.length; i++) {
+    if (HID.has(i)) continue;
+    const r = isBit(i); if (r) all++;
+    for (let b = 0; b < BOOK_NAMES.length; b++) if (rows[i][1].includes(BOOK_NAMES[b])) { tot[b]++; if (r) rd[b]++; }
+  }
+  return { tot, rd, all };
+}
+const COLORS = ['#e53935', '#1e88e5', '#43a047', '#fb8c00', '#8e24aa', '#00acc1'];
+function arc(cx, cy, r, a0, a1) {
+  const p = (a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return 'M' + cx + ' ' + cy + 'L' + x0 + ' ' + y0 + 'A' + r + ' ' + r + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + x1 + ' ' + y1 + 'Z';
+}
+function renderCharts(s) {
+  const total = rows.length - HID.size, pct = total ? s.all / total : 0;
+  // 1. donut
+  const R = 54, C = 2 * Math.PI * R;
+  const donut = '<div class="chart"><h4>نسبة المقروء من الكل</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="نسبة المقروء"><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="#e6dfda" stroke-width="22"/><circle cx="80" cy="80" r="' + R + '" fill="none" stroke="url(#g1)" stroke-width="22" stroke-dasharray="' + (C * pct) + ' ' + C + '" transform="rotate(-90 80 80)" stroke-linecap="butt"/><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#43a047"/><stop offset="1" stop-color="#00acc1"/></linearGradient></defs><text x="80" y="78" text-anchor="middle" font-size="26" font-weight="700" fill="#2b2220">' + ar(Math.round(pct * 1000) / 10) + '٪</text><text x="80" y="100" text-anchor="middle" font-size="11" fill="#5b4f4b">' + ar(s.all) + ' من ' + ar(total) + '</text></svg></div>';
+  // 2. bars per book: hadiths read in each book
+  const BW = 300, BH = 190, bw = 34, gap = (BW - 6 * bw) / 7, maxR = Math.max.apply(null, s.rd) || 1;
+  let bars = '';
+  BOOK_NAMES.forEach((n, b) => {
+    const x = gap + b * (bw + gap), hr = 130 * s.rd[b] / maxR, y0 = 150;
+    bars += '<rect x="' + (BW - x - bw) + '" y="' + (y0 - hr) + '" width="' + bw + '" height="' + hr + '" rx="4" fill="' + COLORS[b] + '"/>' +
+      '<text x="' + (BW - x - bw / 2) + '" y="' + (y0 - hr - 4) + '" text-anchor="middle" font-size="9" fill="#5b4f4b">' + ar(s.rd[b]) + '</text>' +
+      '<text x="' + (BW - x - bw / 2) + '" y="166" text-anchor="middle" font-size="9" fill="#2b2220">' + n.replace('صحيح ', '') + '</text>';
+  });
+  const barch = '<div class="chart"><h4>المقروء من كل كتاب (عدد الأحاديث)</h4><svg viewBox="0 0 ' + BW + ' ' + BH + '" class="bars" role="img" aria-label="أعمدة الكتب">' + bars + '</svg></div>';
+  // 3. pie share of reads
+  const sumRd = s.rd.reduce((a, v) => a + v, 0);
+  let pie = '', a0 = -Math.PI / 2;
+  if (sumRd) {
+    s.rd.forEach((v, b) => { if (!v) return; const a1 = a0 + 2 * Math.PI * v / sumRd;
+      pie += v === sumRd ? '<circle cx="80" cy="80" r="70" fill="' + COLORS[b] + '"/>' : '<path d="' + arc(80, 80, 70, a0, a1) + '" fill="' + COLORS[b] + '" stroke="#fff" stroke-width="1.5"/>'; a0 = a1; });
+  } else pie = '<circle cx="80" cy="80" r="70" fill="#e6dfda"/>';
+  const legend = BOOK_NAMES.map((n, b) => '<li><i style="background:' + COLORS[b] + '"></i>' + n + ' <b>' + ar(sumRd ? Math.round(1000 * s.rd[b] / sumRd) / 10 : 0) + '٪</b></li>').join('');
+  const piech = '<div class="chart"><h4>توزيع قراءتك على الكتب</h4><svg viewBox="0 0 160 160" class="donut" role="img" aria-label="توزيع القراءة">' + pie + '</svg><ul class="legend">' + legend + '</ul></div>';
+  // 4. horizontal progress per book
+  const hb = BOOK_NAMES.map((n, b) => { const p = s.tot[b] ? 100 * s.rd[b] / s.tot[b] : 0;
+    return '<div class="hrow"><span class="hn">' + n + '</span><span class="htrack"><span style="width:' + p + '%;background:' + COLORS[b] + '"></span></span><span class="hp">' + ar(Math.round(p * 10) / 10) + '٪</span></div>'; }).join('');
+  $('charts').innerHTML = donut + piech + barch + '<div class="chart"><h4>نسبة إنجاز كل كتاب</h4>' + hb + '</div>';
+}
+function renderProgress() {
+  if ($('statsView').hidden) return;
+  const s = stats();
+  renderCharts(s);
+  $('ph').textContent = 'تقدّم القراءة: ' + ar(s.all) + ' حديثًا مقروءًا';
+  $('plist').innerHTML = BOOK_NAMES.map((n, b) =>
+    '<li><span class="pname">' + n + '</span><span>قرأت ' + ar(s.rd[b]) + ' من ' + ar(s.tot[b]) + '، باقي ' + ar(s.tot[b] - s.rd[b]) +
+    '</span><span class="pbar"><span style="width:' + (s.tot[b] ? 100 * s.rd[b] / s.tot[b] : 0) + '%"></span></span></li>').join('');
+  $('code').value = 'HR1:' + encode();
+}
+
+let results = [];
+function search() {
+  const words = norm($('q').value).split(' ').filter(Boolean);
+  const phrase = words.join(' '), exact = $('exact').checked, multi = words.length > 1;
+  results = []; spg = 0;
+  if (phrase) {
+    for (let i = 0; i < idx.length; i++) {
+      if (HID.has(i)) continue;
+      if (sel.size && !BOOK_NAMES.some((n) => sel.has(n) && rows[i][1].includes(n))) continue;
+      const t = idx[i];
+      const ok = !multi ? (exact ? tok[i].has(phrase) : t.indexOf(phrase) !== -1)
+        : exact ? (' ' + t + ' ').indexOf(' ' + phrase + ' ') !== -1 : t.indexOf(phrase) !== -1;
+      if (ok) results.push(i);
+    }
+  }
+  $('hint').hidden = !!phrase;
+  $('count').textContent = !phrase ? '' : results.length === 0 ? 'مفيش نتيجة مطابقة' : ar(results.length) + ' نتيجة' + (sel.size ? ' في ' + Array.from(sel).join(' و') : '');
+  renderResults();
+}
+function renderResults() {
+  const SVG = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
+  $('list').innerHTML = results.slice(spg * LIMIT, (spg + 1) * LIMIT).map((i, n) =>
+    '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(spg * LIMIT + n + 1) + '. </span>' + renderRow(i) +
+    '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i +
+    '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG + '</button></div></article>').join('');
+  const np = Math.ceil(results.length / LIMIT);
+  decorNotes($('list'));
+  $('more').textContent = np > 1 ? 'الصفحة ' + ar(spg + 1) + ' من ' + ar(np) + ' · ' + ar(results.length) + ' نتيجة' : '';
+  $('spager').innerHTML = np > 1 ? (spg > 0 ? '<button type="button" class="chip" data-act="sprev">‹ السابق</button>' : '<span></span>') +
+    (spg < np - 1 ? '<button type="button" class="chip on" data-act="snext">التالي ›</button>' : '<span></span>') : '';
+}
+
+const SVG2 = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z"/></svg>';
+function renderBrowse() {
+  const v = $('browseView'); let h = '';
+  if (bk < 0) {
+    h = '<ul class="blist">' + INDEX.map((b, i) => {
+      const u = new Set(); b.secs.forEach((x) => x[1].forEach((r) => u.add(r)));
+      let rd = 0; u.forEach((r) => { if (isBit(r)) rd++; });
+      return '<li><button type="button" class="bitem" data-bk="' + i + '"><span class="bname">' + BOOK_NAMES[i] + '</span><span class="bsub">' + ar(b.secs.length) + ' كتابًا (بابًا رئيسيًا) · قرأت ' + ar(rd) + ' من ' + ar(u.size) + '</span></button></li>';
+    }).join('') + '</ul>';
+  } else if (sc < 0) {
+    h = '<button type="button" class="back" data-act="books">› كل الكتب</button><h2 class="bh">' + BOOK_NAMES[bk] + '</h2><ol class="slist">' +
+      INDEX[bk].secs.map((x, j) => { let rd = 0; x[1].forEach((r) => { if (isBit(r)) rd++; });
+        return '<li><button type="button" class="sitem" data-sc="' + j + '"><span class="sn">' + ar(j + 1) + '</span><span class="sname">كتاب ' + x[0] + '</span><span class="ssub">' + ar(rd) + '/' + ar(x[1].length) + '</span></button></li>'; }).join('') + '</ol>';
+  } else {
+    const secs = INDEX[bk].secs, list = secs[sc][1], pages = Math.ceil(list.length / PAGE);
+    h = '<button type="button" class="back" data-act="secs">› ' + BOOK_NAMES[bk] + '</button><h2 class="bh">كتاب ' + secs[sc][0] + '</h2><p class="muted">' + ar(list.length) + ' حديثًا · الصفحة ' + ar(pg + 1) + ' من ' + ar(pages) + '</p><div>' +
+      list.slice(pg * PAGE, (pg + 1) * PAGE).map((i, n) =>
+        '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(pg * PAGE + n + 1) + '. </span>' + renderRow(i) +
+        '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>').join('') + '</div><div class="pager">' +
+      (pg > 0 ? '<button type="button" class="chip" data-act="prev">‹ السابق</button>' : sc > 0 ? '<button type="button" class="chip" data-act="prevsec">‹ الكتاب السابق</button>' : '<span></span>') +
+      (pg < pages - 1 ? '<button type="button" class="chip on" data-act="next">التالي ›</button>' : sc < secs.length - 1 ? '<button type="button" class="chip on" data-act="nextsec">الكتاب التالي ›</button>' : '<span></span>') + '</div>';
+  }
+  v.innerHTML = h; decorNotes(v);
+}
+function setMode(m) {
+  $('browseView').hidden = m !== 'b'; $('statsView').hidden = m !== 't'; $('listsView').hidden = m !== 'l'; $('searchView').hidden = m === 'b' || m === 't' || m === 'l';
+  $('tabB').classList.toggle('on', m === 'b'); $('tabT').classList.toggle('on', m === 't'); $('tabL').classList.toggle('on', m === 'l'); $('tabS').classList.toggle('on', m !== 'b' && m !== 't' && m !== 'l');
+  if (m === 'b') renderBrowse();
+  if (m === 't') renderProgress();
+  if (m === 'l') { lv = ''; lpg = 0; renderLists(); }
+}
+$('tabS').addEventListener('click', () => setMode('s'));
+$('tabB').addEventListener('click', () => setMode('b'));
+$('tabT').addEventListener('click', () => setMode('t'));
+$('tabL').addEventListener('click', () => setMode('l'));
+$('browseView').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.classList.contains('nb') || t.classList.contains('lb')) return;
+  if (t.classList.contains('rd')) {
+    const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
+    const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
+    t.closest('.card').classList.toggle('read', on); save(); renderProgress(); return;
+  }
+  if (t.dataset.bk) { bk = +t.dataset.bk; sc = -1; }
+  else if (t.dataset.sc) { sc = +t.dataset.sc; pg = 0; }
+  else {
+    const a = t.dataset.act;
+    if (a === 'books') bk = -1; else if (a === 'secs') sc = -1;
+    else if (a === 'prev') pg--; else if (a === 'next') pg++;
+    else if (a === 'prevsec') { sc--; pg = 0; } else if (a === 'nextsec') { sc++; pg = 0; }
+  }
+  renderBrowse(); window.scrollTo(0, 0);
+});
+
+// ---- قوائمي: user-named lists (localStorage, items = [rowIndex, text fingerprint]) ----
+const LKEY = 'sahih.lists.v1';
+let LISTS = [], lv = '', lpg = 0, curI = -1;
+const fpr = (i) => idx[i].slice(0, 40);
+function loadLists() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) {}
+  LISTS = o && Array.isArray(o.lists) ? o.lists.filter((l) => l && typeof l.name === 'string' && Array.isArray(l.items)) : [];
+  let first = null, changed = false;
+  LISTS.forEach((l) => {
+    const out = [];
+    l.items.forEach((it) => {
+      const i = it[0], f = it[1];
+      if (idx[i] !== undefined && fpr(i) === f) { out.push(it); return; }
+      if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
+      if (first.has(f)) { out.push([first.get(f), f]); changed = true; } else changed = true;
+    });
+    l.items = out;
+  });
+  if (changed) saveLists();
+}
+function saveLists() {
+  try { localStorage.setItem(LKEY, JSON.stringify({ v: 1, lists: LISTS })); return true; }
+  catch (e) { alert('تعذّر حفظ القوائم على الجهاز: ' + e.message); return false; }
+}
+const findList = (id) => LISTS.find((l) => l.id === id);
+const inList = (l, i) => l.items.some((it) => it[0] === i);
+const visItems = (l) => l.items.filter((it) => !HID.has(it[0]));
+const inAny = (i) => LISTS.some((l) => inList(l, i));
+const newId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// ---- خواطري: personal note per hadith (localStorage, [rowIndex, fingerprint, text]) ----
+const NKEY = 'sahih.notes.v1';
+let NOTES = [], curN = -1;
+function loadNotes() {
+  let o = null;
+  try { o = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
+  const raw = o && Array.isArray(o.notes) ? o.notes.filter((n) => Array.isArray(n) && typeof n[2] === 'string' && n[2].trim()) : [];
+  let first = null, changed = false; NOTES = [];
+  raw.forEach((n) => {
+    const i = n[0], f = n[1];
+    if (idx[i] !== undefined && fpr(i) === f) { NOTES.push([i, f, n[2]]); return; }
+    changed = true;
+    if (!first) { first = new Map(); idx.forEach((t, k) => { const q = t.slice(0, 40); if (!first.has(q)) first.set(q, k); }); }
+    if (first.has(f)) NOTES.push([first.get(f), f, n[2]]);
+  });
+  if (changed) saveNotes();
+}
+function saveNotes() {
+  try { localStorage.setItem(NKEY, JSON.stringify({ v: 1, notes: NOTES })); return true; }
+  catch (e) { alert('تعذّر حفظ الخواطر على الجهاز: ' + e.message); return false; }
+}
+const noteOf = (i) => { const n = NOTES.find((x) => x[0] === i); return n ? n[2] : ''; };
+function setNote(i, t) {
+  t = t.trim().slice(0, 2000);
+  NOTES = NOTES.filter((x) => x[0] !== i);
+  if (t) NOTES.push([i, fpr(i), t]);
+  return saveNotes();
+}
+function nbBtn(i) {
+  return '<button type="button" class="nb' + (noteOf(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="خاطرة على الحديث" title="خاطرتي"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M8 9h8M8 12h5"/></svg></button>';
+}
+function noteBlk(i) { const t = noteOf(i); return t ? '<div class="nt" data-ni="' + i + '"><b>خاطرتي:</b> ' + esc(t).replace(/\n/g, '<br>') + '</div>' : ''; }
+function decorNotes(root) {
+  (root || document).querySelectorAll('article.card').forEach((c) => {
+    const old = c.querySelector('.nt'); if (old) old.remove();
+    const rd = c.querySelector('.rd'); if (!rd) return;
+    const h = noteBlk(+rd.dataset.i); if (h) c.insertAdjacentHTML('beforeend', h);
+  });
+}
+function refreshNb() {
+  document.querySelectorAll('.nb').forEach((b) => b.classList.toggle('on', !!noteOf(+b.dataset.i)));
+  decorNotes(document);
+}
+function openNote(i) {
+  curN = i; $('nTxt').value = noteOf(i); $('nDel').hidden = !noteOf(i); $('nOv').hidden = false; $('nTxt').focus();
+}
+function closeNote() { $('nOv').hidden = true; curN = -1; if (!$('listsView').hidden && lv === '#n') renderLists(); }
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.nb'); if (!b) return;
+  openNote(+b.dataset.i);
+});
+$('nOv').addEventListener('click', (e) => {
+  if (e.target === $('nOv') || e.target.id === 'nClose') { closeNote(); return; }
+  if (e.target.id === 'nSave') { if (setNote(curN, $('nTxt').value)) { refreshNb(); closeNote(); } return; }
+  if (e.target.id === 'nDel') { if (confirm('تحذف الخاطرة؟')) { setNote(curN, ''); refreshNb(); closeNote(); } }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('nOv').hidden) closeNote(); });
+
+function lbBtn(i) {
+  return nbBtn(i) + '<button type="button" class="lb' + (inAny(i) ? ' on' : '') + '" data-i="' + i + '" aria-label="أضف الحديث إلى قائمة" title="أضف إلى قائمة"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 11h11M4 16h6"/><path d="M18 13v7M14.5 16.5h7"/></svg></button>';
+}
+function refreshLb() {
+  document.querySelectorAll('.lb').forEach((b) => b.classList.toggle('on', inAny(+b.dataset.i)));
+}
+function addList(name) {
+  name = name.trim().replace(/\s+/g, ' ');
+  if (!name) return null;
+  let l = LISTS.find((x) => x.name === name);
+  if (!l) { l = { id: newId(), name: name.slice(0, 60), items: [] }; LISTS.push(l); }
+  return l;
+}
+function renderSheet() {
+  const sh = $('lsBody');
+  sh.innerHTML = (LISTS.length ? '<ul class="lsul">' + LISTS.map((l) =>
+    '<li><label class="lsrow"><input type="checkbox" data-l="' + l.id + '"' + (inList(l, curI) ? ' checked' : '') + '><span class="lsn">' + esc(l.name) + '</span><span class="lsc">' + ar(visItems(l).length) + '</span></label></li>').join('') + '</ul>'
+    : '<p class="muted">لسه مفيش قوائم. اكتب اسم قائمة جديدة تحت، مثلًا «الجنة».</p>') +
+    '<div class="lsnew"><input id="lsName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" id="lsAdd" class="chip on">إنشاء وإضافة</button></div>';
+}
+function openSheet(i) { curI = i; renderSheet(); $('lsOv').hidden = false; }
+function closeSheet() { $('lsOv').hidden = true; curI = -1; if (!$('listsView').hidden) renderLists(); }
+$('lsOv').addEventListener('click', (e) => {
+  if (e.target === $('lsOv') || e.target.id === 'lsClose') { closeSheet(); return; }
+  if (e.target.id === 'lsAdd') {
+    const l = addList($('lsName').value); if (!l) return;
+    if (!inList(l, curI)) l.items.push([curI, fpr(curI)]);
+    saveLists(); renderSheet(); refreshLb();
+  }
+});
+$('lsOv').addEventListener('change', (e) => {
+  const cb = e.target.closest('input[data-l]'); if (!cb) return;
+  const l = findList(cb.dataset.l); if (!l) return;
+  if (cb.checked) { if (!inList(l, curI)) l.items.push([curI, fpr(curI)]); }
+  else l.items = l.items.filter((it) => it[0] !== curI);
+  saveLists(); refreshLb(); renderSheet();
+});
+$('lsOv').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'lsName') { e.preventDefault(); $('lsAdd').click(); } });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lsOv').hidden) closeSheet(); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.lb'); if (!b) return;
+  openSheet(+b.dataset.i);
+});
+
+function b64e(s) { return btoa(unescape(encodeURIComponent(s))); }
+function b64d(s) { return decodeURIComponent(escape(atob(s))); }
+function renderLists() {
+  const v = $('listsView'); let h = '';
+  const l = lv && lv !== '#n' ? findList(lv) : null;
+  if (lv === '#n') {
+    const ns = NOTES.filter((n) => !HID.has(n[0])).sort((x, y) => x[0] - y[0]), pages = Math.max(1, Math.ceil(ns.length / PAGE));
+    if (lpg >= pages) lpg = pages - 1;
+    h = '<button type="button" class="back" data-act="lback">› قوائمي</button><h2 class="bh">خواطري</h2><p class="muted">' + ar(ns.length) + ' خاطرة' + (ns.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p><div>' +
+      (ns.length ? ns.slice(lpg * PAGE, (lpg + 1) * PAGE).map((n, k) => { const i = n[0];
+        return '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(lpg * PAGE + k + 1) + '. </span>' + renderRow(i) +
+          '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>'; }).join('')
+        : '<p class="note">مفيش خواطر لسه. اضغط أيقونة الخاطرة (💬) تحت أي حديث واكتب خاطرتك.</p>') + '</div>' +
+      (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
+  } else if (!l) {
+    lv = '';
+    h = '<h2 class="bh">قوائمي</h2><ul class="blist"><li><button type="button" class="bitem" data-open="#n"><span class="bname">خواطري</span><span class="bsub">' + ar(NOTES.filter((n) => !HID.has(n[0])).length) + ' خاطرة</span></button></li></ul>' + (LISTS.length ? '<ul class="blist">' + LISTS.map((x) =>
+      '<li><button type="button" class="bitem" data-open="' + x.id + '"><span class="bname">' + esc(x.name) + '</span><span class="bsub">' + ar(visItems(x).length) + ' حديثًا</span></button></li>').join('') + '</ul>'
+      : '<p class="note">مفيش قوائم لسه. من أي حديث اضغط زر القائمة (☰+) وأنشئ قائمة بالاسم اللي تحبه، زي «الجنة».</p>') +
+      '<div class="lsnew"><input id="newName" type="text" maxlength="60" placeholder="اسم قائمة جديدة" aria-label="اسم قائمة جديدة" autocomplete="off"><button type="button" class="chip on" data-act="mk">إنشاء</button></div>' +
+      '<details><summary>نسخة احتياطية للقوائم والخواطر</summary><p class="muted">انسخ هذا الكود واحفظه. لو اتمسحت بيانات التطبيق الصقه هنا ورجّع قوائمك وخواطرك.</p><textarea id="lcode" readonly rows="3">' + (LISTS.length || NOTES.length ? 'HL2:' + b64e(JSON.stringify({ l: LISTS, n: NOTES })) : '') + '</textarea>' +
+      '<p class="muted">استرجاع من كود:</p><textarea id="lrestore" rows="3" placeholder="الصق الكود هنا (يبدأ بـ HL1: أو HL2:)"></textarea><button type="button" class="chip" data-act="lrestore">استرجاع</button> <span id="lmsg" class="muted"></span></details>';
+  } else {
+    const items = visItems(l), pages = Math.max(1, Math.ceil(items.length / PAGE));
+    if (lpg >= pages) lpg = pages - 1;
+    h = '<button type="button" class="back" data-act="lback">› كل القوائم</button><h2 class="bh">' + esc(l.name) + '</h2><p class="muted">' + ar(items.length) + ' حديثًا' + (items.length > PAGE ? ' · الصفحة ' + ar(lpg + 1) + ' من ' + ar(pages) : '') + '</p>' +
+      '<div class="lacts"><button type="button" class="chip" data-act="rename">تغيير الاسم</button><button type="button" class="chip" data-act="delist">حذف القائمة</button></div><div>' +
+      (items.length ? items.slice(lpg * PAGE, (lpg + 1) * PAGE).map((it, n) => { const i = it[0];
+        return '<article class="card' + (isBit(i) ? ' read' : '') + '"><p class="matn"><span class="num">' + ar(lpg * PAGE + n + 1) + '. </span>' + renderRow(i) +
+          '</p><div class="foot2"><p class="book">' + rows[i][1] + '</p><button type="button" class="chip rm" data-rm="' + i + '">شيل من القائمة</button>' + lbBtn(i) + '<button type="button" class="rd' + (isBit(i) ? ' on' : '') + '" data-i="' + i + '" aria-pressed="' + isBit(i) + '" aria-label="علّم الحديث كمقروء">' + SVG2 + '</button></div></article>'; }).join('')
+        : '<p class="note">القائمة فاضية. افتح أي حديث واضغط زر القائمة عشان تضيفه هنا.</p>') +
+      '</div>' + (pages > 1 ? '<div class="pager">' + (lpg > 0 ? '<button type="button" class="chip" data-act="lprev">‹ السابق</button>' : '<span></span>') + (lpg < pages - 1 ? '<button type="button" class="chip on" data-act="lnext">التالي ›</button>' : '<span></span>') + '</div>' : '');
+  }
+  v.innerHTML = h; decorNotes(v);
+}
+$('listsView').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t || t.classList.contains('lb') || t.classList.contains('nb')) return;
+  if (t.classList.contains('rd')) {
+    const i = +t.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
+    const on = isBit(i); t.classList.toggle('on', on); t.setAttribute('aria-pressed', on);
+    t.closest('.card').classList.toggle('read', on); save(); return;
+  }
+  if (t.dataset.open) { lv = t.dataset.open; lpg = 0; renderLists(); window.scrollTo(0, 0); return; }
+  if (t.dataset.rm) { const l = findList(lv); if (l) { l.items = l.items.filter((it) => it[0] !== +t.dataset.rm); saveLists(); renderLists(); } return; }
+  const a = t.dataset.act, l = findList(lv);
+  if (a === 'lback') { lv = ''; renderLists(); window.scrollTo(0, 0); }
+  else if (a === 'lprev') { lpg--; renderLists(); window.scrollTo(0, 0); }
+  else if (a === 'lnext') { lpg++; renderLists(); window.scrollTo(0, 0); }
+  else if (a === 'mk') { const x = addList($('newName').value); if (x) { saveLists(); lv = x.id; lpg = 0; renderLists(); } }
+  else if (a === 'rename' && l) { const n = (prompt('الاسم الجديد للقائمة:', l.name) || '').trim().replace(/\s+/g, ' '); if (n && !LISTS.some((x) => x !== l && x.name === n)) { l.name = n.slice(0, 60); saveLists(); renderLists(); } }
+  else if (a === 'delist' && l) { if (confirm('تحذف قائمة «' + l.name + '»؟ الأحاديث نفسها هتفضل في التطبيق.')) { LISTS = LISTS.filter((x) => x !== l); saveLists(); lv = ''; renderLists(); refreshLb(); } }
+  else if (a === 'lrestore') {
+    const txt = $('lrestore').value.trim();
+    try {
+      if (!txt.startsWith('HL1:') && !txt.startsWith('HL2:')) throw 0;
+      const pj = JSON.parse(b64d(txt.slice(4)));
+      const inc = txt.startsWith('HL2:') ? pj.l : pj, inN = txt.startsWith('HL2:') ? pj.n : [];
+      if (!Array.isArray(inc) || !Array.isArray(inN)) throw 0;
+      inN.forEach((n) => { if (!Array.isArray(n) || typeof n[2] !== 'string' || !n[2].trim() || idx[n[0]] === undefined || fpr(n[0]) !== n[1]) return;
+        const cur = noteOf(n[0]); if (!cur) setNote(n[0], n[2]); else if (cur.trim() !== n[2].trim() && !cur.includes(n[2].trim())) setNote(n[0], cur + '\n— — —\n' + n[2]); });
+      refreshNb();
+      inc.forEach((x) => { if (!x || typeof x.name !== 'string' || !Array.isArray(x.items)) return;
+        const l2 = addList(x.name); if (!l2) return;
+        x.items.forEach((it) => { if (Array.isArray(it) && idx[it[0]] !== undefined && fpr(it[0]) === it[1] && !inList(l2, it[0])) l2.items.push([it[0], it[1]]); }); });
+      saveLists(); renderLists(); $('lmsg').textContent = 'تم استرجاع القوائم';
+    } catch (er) { $('lmsg').textContent = 'الكود غير صحيح'; }
+  }
+});
+$('listsView').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'newName') { e.preventDefault(); const b = $('listsView').querySelector('[data-act="mk"]'); if (b) b.click(); } });
+
+function init(data) {
+  rows = data; nbytes = Math.ceil(rows.length / 8);
+  idx = rows.map((r) => norm(r[0])); tok = idx.map((t) => new Set(t.split(' ')));
+  let saved = '';
+  try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  bits = decode(saved);
+  loadLists(); loadNotes();
+  $('fact').textContent = ar(rows.length - HID.size) + ' حديثًا';
+  $('progress').hidden = false;
+  $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';
+  $('chips').innerHTML = BOOKS.map((b) => '<button type="button" class="chip' + ((b === 'الكل' ? !sel.size : sel.has(b)) ? ' on' : '') + '" data-b="' + b + '" aria-pressed="' + ((b === 'الكل' ? !sel.size : sel.has(b))) + '">' + b + '</button>').join('');
+  renderProgress(); search();
+}
+$('chips').addEventListener('click', (e) => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const nm = b.dataset.b;
+  if (nm === 'الكل') sel.clear(); else if (sel.has(nm)) sel.delete(nm); else sel.add(nm);
+  if (sel.size === BOOK_NAMES.length) sel.clear();
+  document.querySelectorAll('#chips .chip').forEach((c) => { const on = c.dataset.b === 'الكل' ? !sel.size : sel.has(c.dataset.b); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+  search();
+});
+$('spager').addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  spg += t.dataset.act === 'snext' ? 1 : -1; renderResults(); $('count').scrollIntoView();
+});
+$('q').addEventListener('input', search);
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); } });
+$('exact').addEventListener('change', search);
+$('list').addEventListener('click', (e) => {
+  const b = e.target.closest('.rd'); if (!b) return;
+  const i = +b.dataset.i; bits[i >> 3] ^= 1 << (i & 7);
+  const on = isBit(i);
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  b.closest('.card').classList.toggle('read', on);
+  save(); renderProgress();
+});
+$('restoreBtn').addEventListener('click', () => {
+  const nb = readCode($('restoreText').value);
+  if (!nb) { $('restoreMsg').textContent = 'الكود ناقص أو غير صحيح، والقراءة لم تتغير'; return; }
+  bits = nb; save(); renderProgress(); search();
+  $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
+});
+loadData().then(init).catch(() => { $('fact').textContent = 'المتصفح مش قادر يحمّل البيانات. جرّب Chrome حديث.'; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+(function(){var b=document.getElementById('toTop');if(!b)return;
+function u(){b.hidden=(window.pageYOffset||document.documentElement.scrollTop)<400}
+window.addEventListener('scroll',u,{passive:true});u();
+b.addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'})});})();
+
+(function(){
+  var TKEY = 'sahih.theme.v1', FKEY = 'sahih.fs.v1';
+  var dark = false;
+  try { dark = localStorage.getItem(TKEY) === '1'; } catch (e) {}
+  function applyTheme() {
+    document.documentElement.classList.toggle('dark', dark);
+    var b = $('darkBtn'); b.classList.toggle('on', dark); b.setAttribute('aria-pressed', dark);
+    b.querySelector('svg').innerHTML = dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' : '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>';
+  }
+  applyTheme();
+  $('darkBtn').addEventListener('click', function () {
+    dark = !dark;
+    try { localStorage.setItem(TKEY, dark ? '1' : '0'); } catch (e) {}
+    applyTheme();
+  });
+  var fs = 'm';
+  try { fs = localStorage.getItem(FKEY) || 'm'; } catch (e) {}
+  if (fs !== 's' && fs !== 'm' && fs !== 'l') fs = 'm';
+  function applyFs() {
+    document.documentElement.classList.toggle('fs-s', fs === 's');
+    document.documentElement.classList.toggle('fs-l', fs === 'l');
+    document.querySelectorAll('.fbtn').forEach(function (b) { b.classList.toggle('on', b.dataset.fs === fs); });
+  }
+  applyFs();
+  document.querySelectorAll('.fbtn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      fs = b.dataset.fs;
+      try { localStorage.setItem(FKEY, fs); } catch (e) {}
+      applyFs();
+    });
+  });
+  $('shareBtn').addEventListener('click', function () {
+    var url = 'https://mostfamin.github.io/';
+    var data = { title: 'صحيح الكتب الستة', text: 'صحيح الكتب الستة: بحث وفهرس وتتبّع قراءة', url: url };
+    if (navigator.share) { navigator.share(data).catch(function () {}); return; }
+    var done = function () { $('shareMsg').textContent = 'اتنسخ الرابط'; setTimeout(function () { $('shareMsg').textContent = ''; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(function () { window.prompt('انسخ الرابط:', url); });
+    else window.prompt('انسخ الرابط:', url);
+  });
+})();
+
+(function(){
+  var bar = $('toolbar'), last = window.pageYOffset || 0;
+  window.addEventListener('scroll', function () {
+    var y = window.pageYOffset || 0, d = y - last;
+    if (Math.abs(d) < 8) return;
+    bar.classList.toggle('hide', d > 0 && y > 60);
+    document.body.classList.toggle('barhide', d > 0 && y > 60);
+    last = y;
+  }, { passive: true });
+})();
+
+(function () {
+  var ov = $('aboutOv');
+  function show(v) { ov.hidden = !v; }
+  $('aboutBtn').addEventListener('click', function () { show(true); });
+  $('aboutClose').addEventListener('click', function () { show(false); });
+  ov.addEventListener('click', function (e) { if (e.target === ov) show(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') show(false); });
+})();
