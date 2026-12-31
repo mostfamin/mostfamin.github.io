@@ -1,8 +1,8 @@
-const CACHE = 'sahih-v959';
+const CACHE = 'sahih-v960';
 // v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
 const DATA = 'sahih-data-v1';
 const FILES = ['./', './index.html', './app.js', './pbounds.js', './isnad.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
-const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json', './isnad.js', './tashkeel.gz'];
+const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json', './isnad.js'];
 const isData = (u) => DATA_FILES.some((f) => u.pathname.endsWith(f.slice(1)));
 // files the app cannot start without: a cache missing any of these must never replace a working one
 const CORE = ['./index.html', './app.js', './pbounds.js', './style.css', './dman.json', './d0.gz', './index.json', './hidden.json'];
@@ -45,13 +45,27 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;
-  const bucket = isData(u) ? DATA : CACHE;
+  // v960: الملفات الثابتة (الهيكل) تُخدَم من الكاش فورًا وتُحدَّث في الخلفية — الفتح بقى ما بيستناش الشبكة.
+  // بيانات الأحاديث تفضل من الشبكة أولًا عشان أي تصحيح منشور يوصل في نفس الفتح.
+  if (!isData(u)) {
+    e.respondWith((async () => {
+      const hit = await caches.match(e.request, { ignoreSearch: true, cacheName: CACHE });
+      const net = fetch(e.request, { cache: 'no-cache' }).then((r) => {
+        if (r && r.ok && r.status === 200) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, cp)).catch(() => {}); }
+        return r;
+      }).catch(() => null);
+      if (hit) { e.waitUntil(net); return hit; }
+      const r = await net;
+      return r || (await caches.match(e.request, { ignoreSearch: true })) || Response.error();
+    })());
+    return;
+  }
   e.respondWith(
     fetch(e.request, { cache: 'no-cache' }).then((r) => {
-      if (r && r.ok && r.status === 200) { const cp = r.clone(); caches.open(bucket).then((c) => c.put(e.request, cp)).catch(() => {}); }
+      if (r && r.ok && r.status === 200) { const cp = r.clone(); caches.open(DATA).then((c) => c.put(e.request, cp)).catch(() => {}); }
       return r;
     }).catch(async () => {
-      const hit = (await caches.match(e.request, { ignoreSearch: true, cacheName: bucket })) || (await caches.match(e.request, { ignoreSearch: true }));
+      const hit = (await caches.match(e.request, { ignoreSearch: true, cacheName: DATA })) || (await caches.match(e.request, { ignoreSearch: true }));
       return hit || Response.error();
     })
   );
