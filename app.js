@@ -2427,7 +2427,7 @@ $('restoreBtn').addEventListener('click', () => {
   bits = nb; bitsDirty = true; save(); renderProgress(); search();
   $('restoreMsg').textContent = 'تم استرجاع القراءة'; $('restoreText').value = '';
 });
-tkReady = loadTk();
+// v960: لا تحميل للتشكيل عند الإقلاع — التشكيل مخبوز في data.gz ومتغيّر TKM غير مستخدم (كان بينزّل ٢٦٨ كيلوبايت مع أول جزء)
 loadParts(async (part) => { init(part); }, async (full) => { init(full); }).catch(() => loadData().then(async (d) => { init(d); })).catch((er) => {
   $('fact').innerHTML = 'تعذّر على المتصفح تحميل البيانات (' + esc(String(er && er.message || er)) + '). بياناتك (القوائم والخواطر والقراءة) محفوظة ولم تتأثر. <button type="button" class="chip" id="retryLoad">إعادة المحاولة</button> <button type="button" class="chip" id="resetLoad">تنظيف وإعادة التحميل</button>';
   const rb = $('retryLoad'); if (rb) rb.addEventListener('click', () => location.reload());
