@@ -1,7 +1,12 @@
-const CACHE = 'sahih-v961';
+// v962: كل نشر كان بيعمل كاش جديد فيعيد تنزيل الأيقونات والخطوط كلها (٧٣٠ ك.ب) مع كل فتح بعد تصحيح — بقت بتتنقل من الكاش القديم بدل ما تنزل تاني
+const CACHE = 'sahih-v962';
 // v573: بيانات الأحاديث في كاش مستقل عن رقم الإصدار — كل نشر جديد كان بيعيد تنزيل ٤٫٦ ميجا لكل مستخدم
 const DATA = 'sahih-data-v1';
-const FILES = ['./', './index.html', './app.js', './pbounds.js', './isnad.js', './style.css', './logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './manifest.webmanifest', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
+// ملفات بتتغيّر مع كل تصحيح: تُحدَّث دايمًا عند تثبيت نسخة جديدة
+const CHANGING = ['./', './index.html', './app.js', './pbounds.js', './isnad.js', './style.css', './manifest.webmanifest'];
+// ملفات ثابتة ما بتتغيّرش: تُنزَّل مرة واحدة بس على الجهاز، وما بتنزلش تاني مع كل نشر
+const STATIC = ['./logo.webp', './salawat.ttf', './LaylaThuluth.woff2', './Tajawal-Bold.ttf', './icons/icon-192.webp', './icons/icon-512.webp', './icons/maskable-192.webp', './icons/maskable-512.webp'];
+const FILES = CHANGING.concat(STATIC);
 const DATA_FILES = ['./dman.json', './d0.gz', './d1.gz', './d2.gz', './d3.gz', './d4.gz', './d5.gz', './d6.gz', './d7.gz', './index.json', './rebuild1.json', './alt.json', './hidden.json', './weak.json', './alias.json', './narr.json', './isnad.js'];
 const isData = (u) => DATA_FILES.some((f) => u.pathname.endsWith(f.slice(1)));
 // files the app cannot start without: a cache missing any of these must never replace a working one
@@ -10,13 +15,22 @@ self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     const d = await caches.open(DATA);
-    await Promise.all(FILES.map(async (f) => {
-      try { await c.add(f); }
-      catch (err) {
-        const ks = (await caches.keys()).filter((k) => k !== CACHE);
-        for (const k of ks) {
-          try { const m = await caches.match(f, { cacheName: k, ignoreSearch: true }); if (m) { await c.put(f, m); return; } } catch (e2) {}
-        }
+    // v962: الملفات الثابتة تُنزَّل مرة واحدة؛ لو موجودة في كاش الهيكل ما بنعيدش تنزيلها مع كل نشر
+    await Promise.all(STATIC.map(async (f) => {
+      try {
+        if (await c.match(f, { ignoreSearch: true })) return;
+        const m = await caches.match(f, { ignoreSearch: true });
+        if (m) { await c.put(f, m); return; }
+        await c.add(f);
+      } catch (err) {}
+    }));
+    // الملفات المتغيّرة: تُحدَّث في نفس الكاش الثابت
+    await Promise.all(CHANGING.map(async (f) => {
+      try {
+        const r = await fetch(f, { cache: 'reload' });
+        if (r && r.ok) await c.put(f, r);
+      } catch (err) {
+        try { if (!(await c.match(f, { ignoreSearch: true }))) await c.add(f); } catch (e2) {}
       }
     }));
     // البيانات: تنزيل مرة واحدة بس؛ بعد كده كاش البيانات بيفضل ويُحدَّث من الشبكة عند الاستخدام
