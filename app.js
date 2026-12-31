@@ -398,10 +398,11 @@ async function tryFetch(url, ms, opts, prog) {
   }
   finally { clearTimeout(t); }
 }
-function showLoad(got, total) {
-  const el = document.getElementById('fact');
-  if (el) el.textContent = 'بيجهّز… ' + Math.min(99, Math.round(got * 100 / total)) + '٪';
-}
+// v965: تقدّم إجمالي على مستوى الأجزاء — النسبة كانت بترجع لصفر مع كل ملف (٨ مرات في الإقلاع)
+let LOADN = 0, LOADED = 0, FULL = false, fullEnsure = null;
+const loadPct = () => (LOADN ? Math.min(99, Math.round((LOADED * 100) / LOADN)) : 0);
+function loadTick() { const el = document.getElementById('fact'); if (el && TOTAL) el.textContent = 'بيجهّز… ' + ar(loadPct()) + '٪'; }
+function showLoad() { loadTick(); }
 const MIRRORS = ['https://raw.githubusercontent.com/mostfamin/mostfamin.github.io/main/', 'https://cdn.jsdelivr.net/gh/mostfamin/mostfamin.github.io@main/'];
 const isGz = (b) => { const u = new Uint8Array(b); if (u.length < 18 || u[0] !== 0x1f || u[1] !== 0x8b) throw new Error('bad file'); return b; };
 const asJson = (b) => JSON.parse(new TextDecoder().decode(b));
@@ -452,7 +453,7 @@ async function loadParts(onPartial, onFull) {
   if (!man || !Array.isArray(man.parts) || !man.parts.length || !man.total) throw new Error('manifest');
   // v573: تحقق من مطابقة الأجزاء للمانيفست قبل العرض — جزء ناقص أو قديم كان بيدخل صفوف فاضية من غير ما حد ياخد باله
   if (man.parts.reduce((s, p) => s + (p.n || 0), 0) !== man.total) throw new Error('manifest-total');
-  TOTAL = man.total;
+  TOTAL = man.total; LOADN = man.parts.length; LOADED = 0;
   const all = new Array(TOTAL);
   const fill = async (p) => { const a = await gunzipJson(await getFile(p.f, isGz)); if (!Array.isArray(a) || a.length !== p.n) throw new Error('part'); for (let j = 0; j < a.length; j++) all[p.s + j] = a[j]; };
   const p0 = man.parts[0];
@@ -461,21 +462,31 @@ async function loadParts(onPartial, onFull) {
   for (let j = 0; j < a0.length; j++) all[p0.s + j] = a0[j];
   await coreP;
   onPartial(all.slice(0, p0.s + p0.n));
-  // v675: التنزيل بالتوازي زي الأول، لكن فك الضغط والتحليل واحد ورا التاني مع نفسح للمتصفح
-  // v676: نستنى أول رسمة قبل ما نبدأ نزّل ونفك باقي الأجزاء
+  LOADED = 1; loadTick();
+  // v965: الشاشة الأولى بالجزء الأول بس. الباقي بيبدأ بعد ما الشاشة تظهر (١٫٢ ثانية) أو أول ما البحث يحتاجه،
+  // وما بيمنعش الشاشة من إنها تكون جاهزة للاستخدام.
+  const rest = async () => {
+    const bufs = man.parts.slice(1).map((p) => getFile(p.f, isGz));
+    bufs.forEach((b) => { b.catch(() => {}); });
+    const ex = loadExtra();
+    for (let k = 0; k < bufs.length; k++) {
+      const p = man.parts[k + 1];
+      const a = await gunzipJson(await bufs[k]);
+      if (!Array.isArray(a) || a.length !== p.n) throw new Error('part');
+      for (let j = 0; j < a.length; j++) all[p.s + j] = a[j];
+      LOADED = k + 2; loadTick();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    await ex;
+    onFull(all.slice(0, TOTAL));
+  };
+  let started = false;
+  const restP = new Promise((res, rej) => {
+    fullEnsure = () => { if (!started) { started = true; rest().then(res, rej); } return restP; };
+  });
   await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-  const bufs = man.parts.slice(1).map((p) => getFile(p.f, isGz));
-  bufs.forEach((b) => { b.catch(() => {}); });
-  const ex = loadExtra();
-  for (let k = 0; k < bufs.length; k++) {
-    const p = man.parts[k + 1];
-    const a = await gunzipJson(await bufs[k]);
-    if (!Array.isArray(a) || a.length !== p.n) throw new Error('part');
-    for (let j = 0; j < a.length; j++) all[p.s + j] = a[j];
-    await new Promise((r) => setTimeout(r, 0));
-  }
-  await ex;
-  onFull(all.slice(0, TOTAL));
+  setTimeout(() => { try { fullEnsure && fullEnsure(); } catch (e) {} }, 1200);
+  await restP;
 }
 async function loadData() {
   const small = loadSmall();
@@ -620,6 +631,13 @@ function hasW(t, p) { // p as whole word(s) inside t (both single-spaced)
 }
 function search() {
   const words = snorm($('q').value).split(' ').filter(Boolean);
+  // v965: البحث ما بيرجعش نتيجة ناقصة — لو لسه فيه أجزاء ما نزلتش، نستنى ونعرض التقدّم
+  if (words.length && !FULL) {
+    $('count').textContent = '';
+    loadTick();
+    if (fullEnsure) { try { fullEnsure().catch(() => {}); } catch (e) {} }
+    return;
+  }
   const phrase = words.join(' '), exact = $('exact').checked;
   results = []; spg = 0;
   if (phrase) {
@@ -2380,8 +2398,9 @@ function initTail() {
   }
   bits = bitsDirty ? bits : decode(saved);
   const full = !TOTAL || rows.length >= TOTAL;
+  FULL = full;
   if (full) { STORE_OK = true; loadLists(); loadNotes(); if (bitsDirty) save(); }
-  const prg = TOTAL && rows.length < TOTAL ? ' · بيجهّز ' + ar(Math.round((rows.length * 100) / TOTAL)) + '٪' : '';
+  const prg = TOTAL && rows.length < TOTAL ? ' · بيجهّز ' + ar(loadPct()) + '٪' : '';
   $('fact').textContent = ar(GRP.length) + ' بطاقة · ' + ar(rows.length - HID.size) + ' حديثًا' + prg;
   $('progress').hidden = false;
   $('psave').textContent = saved ? 'محفوظ على الجهاز.' : 'القراءة بتتحفظ على الجهاز تلقائيًا.';
@@ -2442,7 +2461,14 @@ loadParts(async (part) => { init(part); }, async (full) => { init(full); }).catc
 rpFlush();
 if ('serviceWorker' in navigator) {
   const hadCtl = !!navigator.serviceWorker.controller; let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtl && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadCtl || reloaded) return;
+    // v965: إعادة تحميل واحدة كل دقيقة بالكتير — إعادة التحميل المتكررة كانت بتعيد الإقلاع من صفر
+    let last = 0; try { last = +(sessionStorage.getItem('sahih.reloadAt') || 0); } catch (e) {}
+    if (Date.now() - last < 60000) return;
+    try { sessionStorage.setItem('sahih.reloadAt', String(Date.now())); } catch (e) {}
+    reloaded = true; location.reload();
+  });
   navigator.serviceWorker.register('sw.js').then((r) => { r.update().catch(() => {}); }).catch(() => {});
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
