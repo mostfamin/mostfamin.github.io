@@ -1624,3 +1624,4 @@ v931: batch 1 — rows starting with isnad: stripped to matn, 21 hidden (cross-r
 - v948: 8030 blue span trimmed so the verse renders red; 8127 hidden (fragment); 3 reports hidden (8165, 8239, 8276). hidden 1851, displayed 29943.
 - v949: 33 rows — blue spans trimmed around {verses} so every verse renders red.
 - v950: 9 reports — 3 hidden (8287, 8405, 8629), 4 merged (8442, 8624, 8625, 8651), 8325 trailing note cut, 8589 blue span. hidden 1857, displayed 29937.
+- v951: بلاغ 562 — مدى أزرق لكلام النبي ﷺ [152, 278] (PBOUNDS 966 → 967). بوابة 25/25.
